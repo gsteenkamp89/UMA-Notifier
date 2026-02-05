@@ -1,4 +1,4 @@
-import { clsx, type ClassValue } from "clsx";
+import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
@@ -35,7 +35,7 @@ export function getCurrentHourInTimezone(timezone: string): number {
 export function isWithinNotificationWindow(
   timezone: string,
   startHour: number,
-  endHour: number
+  endHour: number,
 ): boolean {
   const currentHour = getCurrentHourInTimezone(timezone);
 
@@ -51,7 +51,7 @@ export function shouldNotify(
   lastNotifiedAt: string | undefined,
   intervalMinutes: number,
   lastNotifiedRound: number | undefined,
-  currentRound: number
+  currentRound: number,
 ): boolean {
   // Always notify if this is a new round
   if (lastNotifiedRound !== currentRound) {

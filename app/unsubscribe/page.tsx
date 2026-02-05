@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -12,9 +12,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { isValidEthereumAddress } from "@/lib/utils";
-import Link from "next/link";
 
 function UnsubscribeForm() {
   const searchParams = useSearchParams();
@@ -61,10 +61,7 @@ function UnsubscribeForm() {
         `/api/users?wallet=${encodeURIComponent(walletAddress)}`,
         {
           method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${process.env.NEXT_PUBLIC_API_SECRET_TOKEN}`,
-          },
-        }
+        },
       );
 
       const data = await response.json();
@@ -72,7 +69,8 @@ function UnsubscribeForm() {
       if (response.ok) {
         setResult({
           type: "success",
-          message: "Successfully unsubscribed. You will no longer receive notifications.",
+          message:
+            "Successfully unsubscribed. You will no longer receive notifications.",
         });
         setWalletAddress("");
         setIsConfirming(false);
@@ -101,9 +99,7 @@ function UnsubscribeForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {result && (
-        <Alert
-          variant={result.type === "error" ? "destructive" : "default"}
-        >
+        <Alert variant={result.type === "error" ? "destructive" : "default"}>
           <AlertDescription>{result.message}</AlertDescription>
         </Alert>
       )}
@@ -127,8 +123,8 @@ function UnsubscribeForm() {
         <div className="space-y-4">
           <Alert>
             <AlertDescription>
-              Are you sure you want to unsubscribe? You will stop receiving
-              vote notifications for this wallet.
+              Are you sure you want to unsubscribe? You will stop receiving vote
+              notifications for this wallet.
             </AlertDescription>
           </Alert>
           <div className="flex gap-2">
