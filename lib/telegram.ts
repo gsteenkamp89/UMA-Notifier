@@ -79,14 +79,21 @@ export async function sendConnectionSuccessMessage(
     notificationInterval: 30 | 60 | 120;
   },
 ): Promise<boolean> {
-  const { name, walletAddress, timezone, notificationWindow, notificationInterval } = params;
+  const {
+    name,
+    walletAddress,
+    timezone,
+    notificationWindow,
+    notificationInterval,
+  } = params;
   const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
   const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
-  const intervalText = notificationInterval === 30
-    ? "every 30 minutes"
-    : notificationInterval === 60
-      ? "every hour"
-      : "every 2 hours";
+  const intervalText =
+    notificationInterval === 30
+      ? "every 30 minutes"
+      : notificationInterval === 60
+        ? "every hour"
+        : "every 2 hours";
 
   const text = `*You're all set, ${name}!*
 

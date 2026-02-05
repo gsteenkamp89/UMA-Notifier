@@ -12,7 +12,11 @@ interface TelegramConnectProps {
   onBack: () => void;
 }
 
-export function TelegramConnect({ deepLink, walletAddress, onBack }: TelegramConnectProps) {
+export function TelegramConnect({
+  deepLink,
+  walletAddress,
+  onBack,
+}: TelegramConnectProps) {
   const [isRegistered, setIsRegistered] = useState(false);
   const [isPolling, setIsPolling] = useState(true);
 
@@ -22,7 +26,7 @@ export function TelegramConnect({ deepLink, walletAddress, onBack }: TelegramCon
     const checkRegistration = async () => {
       try {
         const response = await fetch(
-          `/api/users?wallet=${encodeURIComponent(walletAddress)}`
+          `/api/users?wallet=${encodeURIComponent(walletAddress)}`,
         );
         if (response.ok) {
           setIsRegistered(true);
@@ -37,10 +41,13 @@ export function TelegramConnect({ deepLink, walletAddress, onBack }: TelegramCon
     const interval = setInterval(checkRegistration, 2000);
 
     // Stop polling after 15 minutes (link expiry)
-    const timeout = setTimeout(() => {
-      setIsPolling(false);
-      clearInterval(interval);
-    }, 15 * 60 * 1000);
+    const timeout = setTimeout(
+      () => {
+        setIsPolling(false);
+        clearInterval(interval);
+      },
+      15 * 60 * 1000,
+    );
 
     return () => {
       clearInterval(interval);
@@ -58,6 +65,8 @@ export function TelegramConnect({ deepLink, walletAddress, onBack }: TelegramCon
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-label="Success checkmark"
+              role="img"
             >
               <path
                 strokeLinecap="round"

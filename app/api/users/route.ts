@@ -4,7 +4,7 @@ import {
   deleteUser,
   getUserByWallet,
   updateUser,
-} from "@/lib/redis";
+} from "@/lib/db/queries";
 import { validateBodyParams, validateQueryParams } from "../_utils/_validation";
 import { validateSameOrigin } from "../_utils/auth";
 import { handleApiError } from "../_utils/errors";

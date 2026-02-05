@@ -48,9 +48,9 @@ export function isWithinNotificationWindow(
 }
 
 export function shouldNotify(
-  lastNotifiedAt: string | undefined,
+  lastNotifiedAt: Date | null,
   intervalMinutes: number,
-  lastNotifiedRound: number | undefined,
+  lastNotifiedRound: number | null,
   currentRound: number,
 ): boolean {
   // Always notify if this is a new round
@@ -63,7 +63,7 @@ export function shouldNotify(
     return true;
   }
 
-  const lastNotified = new Date(lastNotifiedAt).getTime();
+  const lastNotified = lastNotifiedAt.getTime();
   const now = Date.now();
   const intervalMs = intervalMinutes * 60 * 1000;
 

@@ -4,22 +4,8 @@ export type {
   UpdateUserInput,
 } from "@/app/api/_utils/schemas";
 
-export type User = {
-  id: string;
-  name: string;
-  walletAddress: string;
-  telegramChatId: string;
-  timezone: string;
-  notificationWindow: {
-    startHour: number;
-    endHour: number;
-  };
-  notificationInterval: 30 | 60 | 120;
-  lastNotifiedAt?: string;
-  lastNotifiedRound?: number;
-  createdAt: string;
-  updatedAt: string;
-};
+// Re-export Drizzle types
+export type { User } from "@/lib/db/schema";
 
 export type VoteStatus = {
   roundId: number;
