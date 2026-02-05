@@ -63,11 +63,10 @@ export async function hasVoterCommitted(
   const currentBlock = await provider.getBlockNumber();
   const fromBlock = Math.max(0, currentBlock - 50000);
 
-  // VoteCommitted event: (voter, caller, roundId, identifier, time, ancillaryData)
-  const filter = contract.filters.VoteCommitted(null, voterAddress);
+  const filter = contract.filters.VoteCommitted(null, voterAddress, null);
   const events = await contract.queryFilter(filter, fromBlock, "latest");
 
-  // Filter events by roundId in JavaScript
+  // Filter events by roundId in JavaScript since it's not indexed
   return events.some((event) => {
     if ("args" in event && event.args) {
       return Number(event.args.roundId) === roundId;
@@ -86,12 +85,10 @@ export async function hasVoterRevealed(
   const currentBlock = await provider.getBlockNumber();
   const fromBlock = Math.max(0, currentBlock - 50000);
 
-  // VoteRevealed event: (voter, caller, roundId, identifier, time, ancillaryData, price, numTokens)
-  // Note: roundId is not indexed, so we filter by voter only and check roundId in JS
-  const filter = contract.filters.VoteRevealed(voterAddress);
+  const filter = contract.filters.VoteRevealed(null, voterAddress, null);
   const events = await contract.queryFilter(filter, fromBlock, "latest");
 
-  // Filter events by roundId in JavaScript
+  // Filter events by roundId in JavaScript since it's not indexed
   return events.some((event) => {
     if ("args" in event && event.args) {
       return Number(event.args.roundId) === roundId;
