@@ -1,9 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
   createUser,
+  deletePendingRegistration,
   getPendingRegistration,
   getUserByWallet,
-} from "@/lib/redis";
+} from "@/lib/db/queries";
 import {
   sendConnectionErrorMessage,
   sendConnectionSuccessMessage,
@@ -67,7 +68,7 @@ async function handleStartWithToken(chatId: string, token: string) {
     console.log("[REGISTRATION] Failed - token expired or invalid:", {
       timestamp: new Date().toISOString(),
       chatId,
-      token: token.slice(0, 8) + "...",
+      token: `${token.slice(0, 8)}...`,
     });
     await sendConnectionErrorMessage(chatId);
     return;
@@ -95,7 +96,7 @@ async function handleStartWithToken(chatId: string, token: string) {
     notificationInterval: pending.notificationInterval,
   });
 
-  // Create the user
+  // Create the user and delete the pending registration
   const user = await createUser({
     name: pending.name,
     walletAddress: pending.walletAddress,
@@ -104,6 +105,8 @@ async function handleStartWithToken(chatId: string, token: string) {
     notificationWindow: pending.notificationWindow,
     notificationInterval: pending.notificationInterval,
   });
+
+  await deletePendingRegistration(token);
 
   console.log("[REGISTRATION] User created successfully:", {
     timestamp: new Date().toISOString(),
