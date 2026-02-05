@@ -1,54 +1,49 @@
-import {
-  getVotingV2Abi,
-  type VotingV2Ethers,
-  VotingV2Ethers__factory,
-} from "@uma/contracts-frontend";
-import { JsonRpcProvider } from "ethers";
+import { type Address, createPublicClient, http } from "viem";
+import { mainnet } from "viem/chains";
+import { VotingV2 } from "@/lib/abis/VotingV2";
 import type { VoteStatus } from "@/types";
 
-const VOTING_CONTRACT_ADDRESS =
-  process.env.VOTING_CONTRACT_ADDRESS ||
-  "0x004395edb43EFca9885CEdad51EC9fAf93Bd34ac";
+const VOTING_CONTRACT_ADDRESS = (process.env.VOTING_CONTRACT_ADDRESS ||
+  "0x004395edb43EFca9885CEdad51EC9fAf93Bd34ac") as Address;
 
-let provider: JsonRpcProvider | null = null;
-let votingContract: VotingV2Ethers | null = null;
-
-function getProvider(): JsonRpcProvider {
-  if (!provider) {
-    const rpcUrl = process.env.ETHEREUM_RPC_URL;
-    if (!rpcUrl) {
-      throw new Error("ETHEREUM_RPC_URL environment variable is required");
-    }
-    provider = new JsonRpcProvider(rpcUrl);
+function getClient() {
+  const rpcUrl = process.env.ETHEREUM_RPC_URL;
+  if (!rpcUrl) {
+    throw new Error("ETHEREUM_RPC_URL environment variable is required");
   }
-  return provider;
-}
-
-function getVotingContract(): VotingV2Ethers {
-  if (!votingContract) {
-    votingContract = VotingV2Ethers__factory.connect(
-      VOTING_CONTRACT_ADDRESS,
-      getProvider(),
-    );
-  }
-  return votingContract;
+  return createPublicClient({
+    chain: mainnet,
+    transport: http(rpcUrl),
+  });
 }
 
 export async function getCurrentRoundId(): Promise<number> {
-  const contract = getVotingContract();
-  const roundId = await contract.getCurrentRoundId();
+  const client = getClient();
+  const roundId = await client.readContract({
+    address: VOTING_CONTRACT_ADDRESS,
+    abi: VotingV2,
+    functionName: "getCurrentRoundId",
+  });
   return Number(roundId);
 }
 
 export async function getVotePhase(): Promise<"commit" | "reveal"> {
-  const contract = getVotingContract();
-  const phase = await contract.getVotePhase();
+  const client = getClient();
+  const phase = await client.readContract({
+    address: VOTING_CONTRACT_ADDRESS,
+    abi: VotingV2,
+    functionName: "getVotePhase",
+  });
   return Number(phase) === 0 ? "commit" : "reveal";
 }
 
 export async function getPendingRequestsCount(): Promise<number> {
-  const contract = getVotingContract();
-  const pendingRequests = await contract.getPendingRequests();
+  const client = getClient();
+  const pendingRequests = await client.readContract({
+    address: VOTING_CONTRACT_ADDRESS,
+    abi: VotingV2,
+    functionName: "getPendingRequests",
+  });
   return pendingRequests.length;
 }
 
@@ -56,45 +51,75 @@ export async function hasVoterCommitted(
   voterAddress: string,
   roundId: number,
 ): Promise<boolean> {
-  const contract = getVotingContract();
-  const provider = getProvider();
+  const client = getClient();
 
   // Look back ~50000 blocks (~7 days on mainnet)
-  const currentBlock = await provider.getBlockNumber();
-  const fromBlock = Math.max(0, currentBlock - 50000);
+  const currentBlock = await client.getBlockNumber();
+  const fromBlock = currentBlock > 50000n ? currentBlock - 50000n : 0n;
 
-  const filter = contract.filters.VoteCommitted(null, voterAddress, null);
-  const events = await contract.queryFilter(filter, fromBlock, "latest");
+  // VoteCommitted event: voter (indexed), caller (indexed), roundId, identifier (indexed)
+  // Filter by caller (delegate address) - second indexed parameter
+  const logs = await client.getLogs({
+    address: VOTING_CONTRACT_ADDRESS,
+    event: {
+      type: "event",
+      name: "VoteCommitted",
+      inputs: [
+        { indexed: true, name: "voter", type: "address" },
+        { indexed: true, name: "caller", type: "address" },
+        { indexed: false, name: "roundId", type: "uint32" },
+        { indexed: true, name: "identifier", type: "bytes32" },
+        { indexed: false, name: "time", type: "uint256" },
+        { indexed: false, name: "ancillaryData", type: "bytes" },
+      ],
+    },
+    args: {
+      caller: voterAddress as Address,
+    },
+    fromBlock,
+    toBlock: "latest",
+  });
 
   // Filter events by roundId in JavaScript since it's not indexed
-  return events.some((event) => {
-    if ("args" in event && event.args) {
-      return Number(event.args.roundId) === roundId;
-    }
-    return false;
-  });
+  return logs.some((log) => Number(log.args.roundId) === roundId);
 }
 
 export async function hasVoterRevealed(
   voterAddress: string,
   roundId: number,
 ): Promise<boolean> {
-  const contract = getVotingContract();
-  const provider = getProvider();
+  const client = getClient();
 
-  const currentBlock = await provider.getBlockNumber();
-  const fromBlock = Math.max(0, currentBlock - 50000);
+  const currentBlock = await client.getBlockNumber();
+  const fromBlock = currentBlock > 50000n ? currentBlock - 50000n : 0n;
 
-  const filter = contract.filters.VoteRevealed(null, voterAddress, null);
-  const events = await contract.queryFilter(filter, fromBlock, "latest");
+  // VoteRevealed event: voter (indexed), caller (indexed), roundId, identifier (indexed)
+  // Filter by caller (delegate address) - second indexed parameter
+  const logs = await client.getLogs({
+    address: VOTING_CONTRACT_ADDRESS,
+    event: {
+      type: "event",
+      name: "VoteRevealed",
+      inputs: [
+        { indexed: true, name: "voter", type: "address" },
+        { indexed: true, name: "caller", type: "address" },
+        { indexed: false, name: "roundId", type: "uint32" },
+        { indexed: true, name: "identifier", type: "bytes32" },
+        { indexed: false, name: "time", type: "uint256" },
+        { indexed: false, name: "ancillaryData", type: "bytes" },
+        { indexed: false, name: "price", type: "int256" },
+        { indexed: false, name: "numTokens", type: "uint128" },
+      ],
+    },
+    args: {
+      caller: voterAddress as Address,
+    },
+    fromBlock,
+    toBlock: "latest",
+  });
 
   // Filter events by roundId in JavaScript since it's not indexed
-  return events.some((event) => {
-    if ("args" in event && event.args) {
-      return Number(event.args.roundId) === roundId;
-    }
-    return false;
-  });
+  return logs.some((log) => Number(log.args.roundId) === roundId);
 }
 
 export async function getVoteStatus(voterAddress: string): Promise<VoteStatus> {

@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm add:*)",
+      "Bash(pnpm build:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(pnpm format:*)",
+      "Bash(npx biome check:*)",
+      "Bash(npx tsc:*)",
+      "Bash(curl -s \"https://api.telegram.org/bot8452765914:AAGz3x0ZmE87utgZb0rZBwbDLit6OtfQR5Y/getWebhookInfo\")",
+      "Bash(pnpm remove:*)",
+      "Bash(pnpm biome check:*)",
+      "Bash(npx husky:*)",
+      "Bash(pnpm lint-staged:*)",
+      "Bash(grep:*)",
+      "Bash(npm run build:*)"
+    ]
+  }
+}
