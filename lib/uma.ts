@@ -1,5 +1,9 @@
-import { getVotingV2Abi } from "@uma/contracts-frontend";
-import { Contract, JsonRpcProvider } from "ethers";
+import {
+  getVotingV2Abi,
+  type VotingV2Ethers,
+  VotingV2Ethers__factory,
+} from "@uma/contracts-frontend";
+import { JsonRpcProvider } from "ethers";
 import type { VoteStatus } from "@/types";
 
 const VOTING_CONTRACT_ADDRESS =
@@ -7,7 +11,7 @@ const VOTING_CONTRACT_ADDRESS =
   "0x004395edb43EFca9885CEdad51EC9fAf93Bd34ac";
 
 let provider: JsonRpcProvider | null = null;
-let votingContract: Contract | null = null;
+let votingContract: VotingV2Ethers | null = null;
 
 function getProvider(): JsonRpcProvider {
   if (!provider) {
@@ -20,10 +24,12 @@ function getProvider(): JsonRpcProvider {
   return provider;
 }
 
-function getVotingContract(): Contract {
+function getVotingContract(): VotingV2Ethers {
   if (!votingContract) {
-    const abi = getVotingV2Abi();
-    votingContract = new Contract(VOTING_CONTRACT_ADDRESS, abi, getProvider());
+    votingContract = VotingV2Ethers__factory.connect(
+      VOTING_CONTRACT_ADDRESS,
+      getProvider(),
+    );
   }
   return votingContract;
 }
@@ -58,10 +64,16 @@ export async function hasVoterCommitted(
   const fromBlock = Math.max(0, currentBlock - 50000);
 
   // VoteCommitted event: (voter, caller, roundId, identifier, time, ancillaryData)
-  const filter = contract.filters.VoteCommitted(voterAddress, null, roundId);
+  const filter = contract.filters.VoteCommitted(null, voterAddress);
   const events = await contract.queryFilter(filter, fromBlock, "latest");
 
-  return events.length > 0;
+  // Filter events by roundId in JavaScript
+  return events.some((event) => {
+    if ("args" in event && event.args) {
+      return Number(event.args.roundId) === roundId;
+    }
+    return false;
+  });
 }
 
 export async function hasVoterRevealed(
@@ -75,10 +87,17 @@ export async function hasVoterRevealed(
   const fromBlock = Math.max(0, currentBlock - 50000);
 
   // VoteRevealed event: (voter, caller, roundId, identifier, time, ancillaryData, price, numTokens)
-  const filter = contract.filters.VoteRevealed(voterAddress, null, roundId);
+  // Note: roundId is not indexed, so we filter by voter only and check roundId in JS
+  const filter = contract.filters.VoteRevealed(voterAddress);
   const events = await contract.queryFilter(filter, fromBlock, "latest");
 
-  return events.length > 0;
+  // Filter events by roundId in JavaScript
+  return events.some((event) => {
+    if ("args" in event && event.args) {
+      return Number(event.args.roundId) === roundId;
+    }
+    return false;
+  });
 }
 
 export async function getVoteStatus(voterAddress: string): Promise<VoteStatus> {
