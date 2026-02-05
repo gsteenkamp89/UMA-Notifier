@@ -1,5 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createUser, deleteUser, getUserByWallet, updateUser } from "@/lib/kv";
+import {
+  createUser,
+  deleteUser,
+  getUserByWallet,
+  updateUser,
+} from "@/lib/redis";
 import { validateBodyParams, validateQueryParams } from "../_utils/_validation";
 import { validateSameOrigin } from "../_utils/auth";
 import { handleApiError } from "../_utils/errors";

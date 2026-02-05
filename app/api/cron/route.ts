@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAllUsers, updateUserNotification } from "@/lib/kv";
+import { getAllUsers, updateUserNotification } from "@/lib/redis";
 import { formatVoteNotification, sendMessage } from "@/lib/telegram";
 import { getVoteStatus } from "@/lib/uma";
 import { isWithinNotificationWindow, shouldNotify } from "@/lib/utils";
