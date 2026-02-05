@@ -127,3 +127,50 @@ export function getDeepLink(token: string): string {
   }
   return `https://t.me/${botUsername}?start=${token}`;
 }
+
+export function formatVoteStatusMessage(params: {
+  roundId: number;
+  phase: "commit" | "reveal";
+  pendingRequestsCount: number;
+  hasCommitted: boolean;
+  hasRevealed: boolean;
+  walletAddress: string;
+}): string {
+  const {
+    roundId,
+    phase,
+    pendingRequestsCount,
+    hasCommitted,
+    hasRevealed,
+    walletAddress,
+  } = params;
+  const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const phaseLabel = phase === "commit" ? "Commit" : "Reveal";
+  const commitStatus = hasCommitted ? "✅ Yes" : "❌ No";
+  const revealStatus = hasRevealed ? "✅ Yes" : "❌ No";
+
+  let statusMessage: string;
+  if (pendingRequestsCount === 0) {
+    statusMessage = "No active votes this round.";
+  } else if (phase === "commit" && !hasCommitted) {
+    statusMessage = "⚠️ Action needed: Please commit your vote.";
+  } else if (phase === "reveal" && hasCommitted && !hasRevealed) {
+    statusMessage = "⚠️ Action needed: Please reveal your vote.";
+  } else {
+    statusMessage = "✅ You're all caught up!";
+  }
+
+  return `*UMA Vote Status*
+
+*Round:* ${roundId}
+*Phase:* ${phaseLabel}
+*Pending Requests:* ${pendingRequestsCount}
+
+*Your Status:*
+• Committed: ${commitStatus}
+• Revealed: ${revealStatus}
+
+${statusMessage}
+
+*Wallet:* \`${truncatedAddress}\``;
+}
