@@ -1,5 +1,5 @@
-import { Contract, JsonRpcProvider, type EventLog } from "ethers";
 import { getVotingV2Abi } from "@uma/contracts-frontend";
+import { Contract, JsonRpcProvider } from "ethers";
 import type { VoteStatus } from "@/types";
 
 const VOTING_CONTRACT_ADDRESS =
@@ -23,11 +23,7 @@ function getProvider(): JsonRpcProvider {
 function getVotingContract(): Contract {
   if (!votingContract) {
     const abi = getVotingV2Abi();
-    votingContract = new Contract(
-      VOTING_CONTRACT_ADDRESS,
-      abi,
-      getProvider()
-    );
+    votingContract = new Contract(VOTING_CONTRACT_ADDRESS, abi, getProvider());
   }
   return votingContract;
 }
@@ -52,7 +48,7 @@ export async function getPendingRequestsCount(): Promise<number> {
 
 export async function hasVoterCommitted(
   voterAddress: string,
-  roundId: number
+  roundId: number,
 ): Promise<boolean> {
   const contract = getVotingContract();
   const provider = getProvider();
@@ -70,7 +66,7 @@ export async function hasVoterCommitted(
 
 export async function hasVoterRevealed(
   voterAddress: string,
-  roundId: number
+  roundId: number,
 ): Promise<boolean> {
   const contract = getVotingContract();
   const provider = getProvider();

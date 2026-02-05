@@ -10,7 +10,7 @@ function getBotToken(): string {
 
 export async function sendMessage(
   chatId: string,
-  text: string
+  text: string,
 ): Promise<boolean> {
   const token = getBotToken();
   const url = `${TELEGRAM_API_BASE}${token}/sendMessage`;
@@ -64,9 +64,59 @@ ${actionMessage}
 export async function sendWelcomeMessage(chatId: string): Promise<boolean> {
   const text = `Welcome to UMA Vote Notifier!
 
-Your chat ID is: \`${chatId}\`
-
-Enter this ID in the sign-up form to receive vote notifications.`;
+To subscribe to notifications, please visit our website and use the "Connect Telegram" button.`;
 
   return sendMessage(chatId, text);
+}
+
+export async function sendConnectionSuccessMessage(
+  chatId: string,
+  params: {
+    name: string;
+    walletAddress: string;
+    timezone: string;
+    notificationWindow: { startHour: number; endHour: number };
+    notificationInterval: 30 | 60 | 120;
+  },
+): Promise<boolean> {
+  const { name, walletAddress, timezone, notificationWindow, notificationInterval } = params;
+  const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
+  const intervalText = notificationInterval === 30
+    ? "every 30 minutes"
+    : notificationInterval === 60
+      ? "every hour"
+      : "every 2 hours";
+
+  const text = `*You're all set, ${name}!*
+
+You'll now receive notifications when you need to commit or reveal votes during active UMA voting rounds.
+
+*Your notification schedule:*
+• Wallet: \`${truncatedAddress}\`
+• Timezone: ${timezone}
+• Active hours: ${formatHour(notificationWindow.startHour)} - ${formatHour(notificationWindow.endHour)}
+• Reminder frequency: ${intervalText}
+
+To unsubscribe or update your preferences, visit our website.`;
+
+  return sendMessage(chatId, text);
+}
+
+export async function sendConnectionErrorMessage(
+  chatId: string,
+): Promise<boolean> {
+  const text = `Sorry, this link has expired or is invalid.
+
+Please go back to the website and click "Connect Telegram" again to get a new link.`;
+
+  return sendMessage(chatId, text);
+}
+
+export function getDeepLink(token: string): string {
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME;
+  if (!botUsername) {
+    throw new Error("TELEGRAM_BOT_USERNAME environment variable is required");
+  }
+  return `https://t.me/${botUsername}?start=${token}`;
 }

@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
-import { validateCronSecret } from "@/lib/auth";
+import { type NextRequest, NextResponse } from "next/server";
 import { getAllUsers, updateUserNotification } from "@/lib/kv";
+import { formatVoteNotification, sendMessage } from "@/lib/telegram";
 import { getVoteStatus } from "@/lib/uma";
-import { sendMessage, formatVoteNotification } from "@/lib/telegram";
 import { isWithinNotificationWindow, shouldNotify } from "@/lib/utils";
 import type { User } from "@/types";
+import { validateCronAuth } from "../_utils/auth";
+import { handleApiError } from "../_utils/errors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -28,7 +29,7 @@ async function processUser(user: User): Promise<{
       !isWithinNotificationWindow(
         user.timezone,
         user.notificationWindow.startHour,
-        user.notificationWindow.endHour
+        user.notificationWindow.endHour,
       )
     ) {
       result.reason = "Outside notification window";
@@ -56,7 +57,7 @@ async function processUser(user: User): Promise<{
         user.lastNotifiedAt,
         user.notificationInterval,
         user.lastNotifiedRound,
-        voteStatus.roundId
+        voteStatus.roundId,
       )
     ) {
       result.reason = "Too soon since last notification";
@@ -81,7 +82,9 @@ async function processUser(user: User): Promise<{
       result.reason = "Failed to send Telegram message";
     }
   } catch (error) {
-    result.reason = `Error: ${error instanceof Error ? error.message : "Unknown error"}`;
+    result.reason = `Error: ${
+      error instanceof Error ? error.message : "Unknown error"
+    }`;
     console.error(`Error processing user ${user.id}:`, error);
   }
 
@@ -89,12 +92,9 @@ async function processUser(user: User): Promise<{
 }
 
 export async function GET(request: NextRequest) {
-  // Validate cron secret
-  if (!validateCronSecret(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
+    validateCronAuth(request);
+
     const users = await getAllUsers();
 
     if (users.length === 0) {
@@ -115,7 +115,7 @@ export async function GET(request: NextRequest) {
       processed: results.length,
       notified: notifiedCount,
       results: results.map((r) => ({
-        wallet: r.walletAddress.slice(0, 10) + "...",
+        wallet: `${r.walletAddress.slice(0, 10)}...`,
         notified: r.notified,
         reason: r.reason,
       })),
@@ -128,10 +128,6 @@ export async function GET(request: NextRequest) {
       details: results,
     });
   } catch (error) {
-    console.error("Cron job error:", error);
-    return NextResponse.json(
-      { error: "Cron job failed", details: String(error) },
-      { status: 500 }
-    );
+    return handleApiError(error, "Cron job error");
   }
 }
