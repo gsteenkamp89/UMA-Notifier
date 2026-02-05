@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createPendingRegistration, getUserByWallet } from "@/lib/kv";
+import { createPendingRegistration, getUserByWallet } from "@/lib/redis";
 import { getDeepLink } from "@/lib/telegram";
 import { validateBodyParams } from "../../_utils/_validation";
 import { validateSameOrigin } from "../../_utils/auth";

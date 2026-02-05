@@ -1,5 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createUser, getPendingRegistration, getUserByWallet } from "@/lib/kv";
+import {
+  createUser,
+  getPendingRegistration,
+  getUserByWallet,
+} from "@/lib/redis";
 import {
   sendConnectionErrorMessage,
   sendConnectionSuccessMessage,
@@ -33,7 +37,10 @@ export async function POST(request: NextRequest) {
       const parts = text.split(/\s+/);
       const token = parts[1]; // may be undefined
 
-      console.log("[WEBHOOK] /start command detected:", { hasToken: !!token, token: token?.slice(0, 8) });
+      console.log("[WEBHOOK] /start command detected:", {
+        hasToken: !!token,
+        token: token?.slice(0, 8),
+      });
 
       if (token) {
         // Token provided - attempt to complete registration
