@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HourSelector } from "@/components/hour-selector";
@@ -83,6 +84,7 @@ export default function SignupPage() {
 
   const [connectStep, setConnectStep] = useState<ConnectStep>("form");
   const [deepLink, setDeepLink] = useState<string | null>(null);
+  const [detectedTimezone, setDetectedTimezone] = useState<string | null>(null);
 
   const isValidWallet = isValidEthereumAddress(formData.walletAddress);
 
@@ -100,9 +102,10 @@ export default function SignupPage() {
   // Detect timezone on mount
   useEffect(() => {
     const detected = detectTimezone();
-    const timezones = getTimezones();
-    const isSupported = timezones.some((tz) => tz.value === detected);
-    if (isSupported) {
+    const allTimezones = getTimezones();
+    const exists = allTimezones.some((tz) => tz.value === detected);
+    if (exists) {
+      setDetectedTimezone(detected);
       setFormData((prev) => ({ ...prev, timezone: detected }));
     }
   }, []);
@@ -227,6 +230,8 @@ export default function SignupPage() {
 
   const timezones = getTimezones();
   const isExistingUser = hasCheckedUser && existingUser !== null;
+  const isTimezoneDetected =
+    detectedTimezone && formData.timezone === detectedTimezone;
 
   return (
     <main className="min-h-screen bg-background p-4 md:p-8">
@@ -308,24 +313,52 @@ export default function SignupPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="timezone">Timezone</Label>
-                  <Select
-                    value={formData.timezone}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, timezone: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select timezone" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {timezones.map((tz) => (
-                        <SelectItem key={tz.value} value={tz.value}>
-                          {tz.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="timezone">Timezone</Label>
+                    {isTimezoneDetected && (
+                      <span className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                        <Check className="h-3 w-3" />
+                        Detected
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-2 items-center">
+                    <Select
+                      value={formData.timezone}
+                      onValueChange={(value) => {
+                        if (value) {
+                          setFormData((prev) => ({ ...prev, timezone: value }));
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="flex-1">
+                        <SelectValue placeholder="Select timezone" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {timezones.map((tz) => (
+                          <SelectItem key={tz.value} value={tz.value}>
+                            {tz.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {detectedTimezone && (
+                      <Button
+                        disabled={formData.timezone === detectedTimezone}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            timezone: detectedTimezone,
+                          }))
+                        }
+                      >
+                        Use Location
+                      </Button>
+                    )}
+                  </div>
                   {errors.timezone && (
                     <p className="text-sm text-destructive">
                       {errors.timezone}
