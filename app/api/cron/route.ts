@@ -2,7 +2,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getAllUsers, updateUserNotification } from "@/lib/db/queries";
 import { formatVoteNotification, sendMessage } from "@/lib/telegram";
 import { getVoteStatus } from "@/lib/uma";
-import { isWithinNotificationWindow, shouldNotify } from "@/lib/utils";
+import {
+  getCurrentHourInTimezone,
+  isNotificationHour,
+  shouldNotify,
+} from "@/lib/utils";
 import type { User } from "@/types";
 import { validateCronAuth } from "../_utils/auth";
 import { handleApiError } from "../_utils/errors";
@@ -24,17 +28,13 @@ async function processUser(user: User): Promise<{
   };
 
   try {
-    // Check if within notification window
-    if (
-      !isWithinNotificationWindow(
-        user.timezone,
-        user.notificationWindow.startHour,
-        user.notificationWindow.endHour,
-      )
-    ) {
-      result.reason = "Outside notification window";
+    // Check if current hour is a notification hour
+    if (!isNotificationHour(user.timezone, user.notificationHours)) {
+      result.reason = "Not a notification hour";
       return result;
     }
+
+    const currentHour = getCurrentHourInTimezone(user.timezone);
 
     // Get vote status from UMA contract
     const voteStatus = await getVoteStatus(user.walletAddress);
@@ -51,16 +51,16 @@ async function processUser(user: User): Promise<{
       return result;
     }
 
-    // Check notification timing
+    // Check notification timing (at most one per hour per round)
     if (
       !shouldNotify(
-        user.lastNotifiedAt,
-        user.notificationInterval,
         user.lastNotifiedRound,
+        user.lastNotifiedHour,
         voteStatus.roundId,
+        currentHour,
       )
     ) {
-      result.reason = "Too soon since last notification";
+      result.reason = "Already notified this hour";
       return result;
     }
 
@@ -75,7 +75,7 @@ async function processUser(user: User): Promise<{
     const sent = await sendMessage(user.telegramChatId, message);
 
     if (sent) {
-      await updateUserNotification(user.id, voteStatus.roundId);
+      await updateUserNotification(user.id, voteStatus.roundId, currentHour);
       result.notified = true;
       result.reason = `Notified: ${voteStatus.actionRequired} required`;
     } else {

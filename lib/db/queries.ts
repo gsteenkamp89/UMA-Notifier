@@ -11,8 +11,7 @@ export type CreateUserInput = {
   walletAddress: string;
   telegramChatId: string;
   timezone: string;
-  notificationWindow: { startHour: number; endHour: number };
-  notificationInterval: 30 | 60 | 120;
+  notificationHours: number[];
 };
 
 export async function createUser(input: CreateUserInput): Promise<User> {
@@ -28,8 +27,7 @@ export async function createUser(input: CreateUserInput): Promise<User> {
       walletAddress: input.walletAddress.toLowerCase(),
       telegramChatId: input.telegramChatId,
       timezone: input.timezone,
-      notificationWindow: input.notificationWindow,
-      notificationInterval: input.notificationInterval,
+      notificationHours: input.notificationHours,
     })
     .returning();
 
@@ -71,12 +69,14 @@ export async function updateUser(
 export async function updateUserNotification(
   id: string,
   roundId: number,
+  hour: number,
 ): Promise<void> {
   await db
     .update(users)
     .set({
       lastNotifiedAt: new Date(),
       lastNotifiedRound: roundId,
+      lastNotifiedHour: hour,
       updatedAt: new Date(),
     })
     .where(eq(users.id, id));
@@ -96,8 +96,7 @@ export type CreatePendingRegistrationInput = {
   name: string;
   walletAddress: string;
   timezone: string;
-  notificationWindow: { startHour: number; endHour: number };
-  notificationInterval: 30 | 60 | 120;
+  notificationHours: number[];
 };
 
 export async function createPendingRegistration(
@@ -111,8 +110,7 @@ export async function createPendingRegistration(
       name: data.name,
       walletAddress: data.walletAddress.toLowerCase(),
       timezone: data.timezone,
-      notificationWindow: data.notificationWindow,
-      notificationInterval: data.notificationInterval,
+      notificationHours: data.notificationHours,
       expiresAt,
     })
     .returning();
@@ -140,8 +138,7 @@ export async function getPendingRegistration(
     name: pending.name,
     walletAddress: pending.walletAddress,
     timezone: pending.timezone,
-    notificationWindow: pending.notificationWindow,
-    notificationInterval: pending.notificationInterval,
+    notificationHours: pending.notificationHours,
     createdAt: pending.createdAt,
   };
 }

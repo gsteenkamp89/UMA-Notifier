@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { HourSelector } from "@/components/hour-selector";
 import { TelegramConnect } from "@/components/telegram-connect";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,23 +27,20 @@ import {
   isValidEthereumAddress,
 } from "@/lib/utils";
 
-type NotificationInterval = 30 | 60 | 120;
 type ConnectStep = "form" | "connect";
 
 interface FormData {
   name: string;
   walletAddress: string;
   timezone: string;
-  startHour: number;
-  endHour: number;
-  notificationInterval: NotificationInterval;
+  notificationHours: number[];
 }
 
 interface FormErrors {
   name?: string;
   walletAddress?: string;
   timezone?: string;
-  window?: string;
+  notificationHours?: string;
 }
 
 export default function SignupPage() {
@@ -50,9 +48,7 @@ export default function SignupPage() {
     name: "",
     walletAddress: "",
     timezone: "UTC",
-    startHour: 9,
-    endHour: 21,
-    notificationInterval: 60,
+    notificationHours: [],
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
@@ -91,6 +87,11 @@ export default function SignupPage() {
       newErrors.timezone = "Timezone is required";
     }
 
+    if (formData.notificationHours.length === 0) {
+      newErrors.notificationHours =
+        "At least one notification hour is required";
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -115,11 +116,7 @@ export default function SignupPage() {
           name: formData.name.trim(),
           walletAddress: formData.walletAddress,
           timezone: formData.timezone,
-          notificationWindow: {
-            startHour: formData.startHour,
-            endHour: formData.endHour,
-          },
-          notificationInterval: formData.notificationInterval,
+          notificationHours: formData.notificationHours,
         }),
       });
 
@@ -149,7 +146,6 @@ export default function SignupPage() {
     setDeepLink(null);
   };
 
-  const hours = Array.from({ length: 24 }, (_, i) => i);
   const timezones = getTimezones();
 
   return (
@@ -245,87 +241,22 @@ export default function SignupPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Notification Window</Label>
-                  <div className="flex items-center gap-2">
-                    <Select
-                      value={formData.startHour.toString()}
-                      onValueChange={(value) =>
-                        setFormData({
-                          ...formData,
-                          startHour: parseInt(value, 10),
-                        })
-                      }
-                    >
-                      <SelectTrigger className="w-24">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {hours.map((h) => (
-                          <SelectItem key={h} value={h.toString()}>
-                            {h.toString().padStart(2, "0")}:00
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <span className="text-muted-foreground">to</span>
-                    <Select
-                      value={formData.endHour.toString()}
-                      onValueChange={(value) =>
-                        setFormData({
-                          ...formData,
-                          endHour: parseInt(value, 10),
-                        })
-                      }
-                    >
-                      <SelectTrigger className="w-24">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {hours.map((h) => (
-                          <SelectItem key={h} value={h.toString()}>
-                            {h.toString().padStart(2, "0")}:00
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Only receive notifications during these hours in your
-                    timezone.
-                  </p>
-                  {errors.window && (
-                    <p className="text-sm text-destructive">{errors.window}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="notificationInterval">
-                    Notification Interval
-                  </Label>
-                  <Select
-                    value={formData.notificationInterval.toString()}
-                    onValueChange={(value) =>
-                      setFormData({
-                        ...formData,
-                        notificationInterval: parseInt(
-                          value,
-                          10,
-                        ) as NotificationInterval,
-                      })
+                  <Label>Notification Hours</Label>
+                  <HourSelector
+                    value={formData.notificationHours}
+                    onChange={(hours) =>
+                      setFormData({ ...formData, notificationHours: hours })
                     }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="30">Every 30 minutes</SelectItem>
-                      <SelectItem value="60">Every hour</SelectItem>
-                      <SelectItem value="120">Every 2 hours</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  />
                   <p className="text-sm text-muted-foreground">
-                    How often to send reminders if action is still required.
+                    Select the hours when you want to receive notifications.
+                    You'll get at most one notification per selected hour.
                   </p>
+                  {errors.notificationHours && (
+                    <p className="text-sm text-destructive">
+                      {errors.notificationHours}
+                    </p>
+                  )}
                 </div>
 
                 <Button

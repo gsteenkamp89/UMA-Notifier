@@ -32,42 +32,27 @@ export function getCurrentHourInTimezone(timezone: string): number {
   }
 }
 
-export function isWithinNotificationWindow(
+export function isNotificationHour(
   timezone: string,
-  startHour: number,
-  endHour: number,
+  notificationHours: number[],
 ): boolean {
   const currentHour = getCurrentHourInTimezone(timezone);
-
-  // Handle overnight windows (e.g., 22:00 to 06:00)
-  if (startHour > endHour) {
-    return currentHour >= startHour || currentHour < endHour;
-  }
-
-  return currentHour >= startHour && currentHour < endHour;
+  return notificationHours.includes(currentHour);
 }
 
 export function shouldNotify(
-  lastNotifiedAt: Date | null,
-  intervalMinutes: number,
   lastNotifiedRound: number | null,
+  lastNotifiedHour: number | null,
   currentRound: number,
+  currentHour: number,
 ): boolean {
   // Always notify if this is a new round
   if (lastNotifiedRound !== currentRound) {
     return true;
   }
 
-  // Check if enough time has passed since last notification
-  if (!lastNotifiedAt) {
-    return true;
-  }
-
-  const lastNotified = lastNotifiedAt.getTime();
-  const now = Date.now();
-  const intervalMs = intervalMinutes * 60 * 1000;
-
-  return now - lastNotified >= intervalMs;
+  // Notify if we haven't notified this hour yet
+  return lastNotifiedHour !== currentHour;
 }
 
 export function getTimezones(): { value: string; label: string }[] {
