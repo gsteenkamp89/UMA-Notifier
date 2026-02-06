@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HourSelector } from "@/components/hour-selector";
@@ -43,6 +44,28 @@ interface FormErrors {
   notificationHours?: string;
 }
 
+interface User {
+  id: string;
+  name: string;
+  walletAddress: string;
+  telegramChatId: string;
+  timezone: string;
+  notificationHours: number[];
+}
+
+async function fetchUser(walletAddress: string): Promise<User | null> {
+  const response = await fetch(
+    `/api/users?wallet=${encodeURIComponent(walletAddress)}`,
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error("Failed to fetch user");
+  }
+  return response.json();
+}
+
 export default function SignupPage() {
   const [formData, setFormData] = useState<FormData>({
     name: "",
@@ -61,6 +84,20 @@ export default function SignupPage() {
   const [connectStep, setConnectStep] = useState<ConnectStep>("form");
   const [deepLink, setDeepLink] = useState<string | null>(null);
 
+  const isValidWallet = isValidEthereumAddress(formData.walletAddress);
+
+  const {
+    data: existingUser,
+    isLoading: isCheckingUser,
+    isFetched: hasCheckedUser,
+  } = useQuery({
+    queryKey: ["user", formData.walletAddress.toLowerCase()],
+    queryFn: () => fetchUser(formData.walletAddress),
+    enabled: isValidWallet,
+    retry: false,
+  });
+
+  // Detect timezone on mount
   useEffect(() => {
     const detected = detectTimezone();
     const timezones = getTimezones();
@@ -69,6 +106,18 @@ export default function SignupPage() {
       setFormData((prev) => ({ ...prev, timezone: detected }));
     }
   }, []);
+
+  // Populate form when existing user is found
+  useEffect(() => {
+    if (existingUser) {
+      setFormData((prev) => ({
+        ...prev,
+        name: existingUser.name,
+        timezone: existingUser.timezone,
+        notificationHours: existingUser.notificationHours,
+      }));
+    }
+  }, [existingUser]);
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
@@ -107,29 +156,59 @@ export default function SignupPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/telegram/connect", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          walletAddress: formData.walletAddress,
-          timezone: formData.timezone,
-          notificationHours: formData.notificationHours,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setDeepLink(data.deepLink);
-        setConnectStep("connect");
-      } else {
-        setSubmitResult({
-          type: "error",
-          message: data.error || "Failed to connect. Please try again.",
+      if (existingUser) {
+        // Update existing user's schedule
+        const response = await fetch("/api/users", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            walletAddress: formData.walletAddress,
+            name: formData.name.trim(),
+            timezone: formData.timezone,
+            notificationHours: formData.notificationHours,
+          }),
         });
+
+        if (response.ok) {
+          setSubmitResult({
+            type: "success",
+            message: "Your notification schedule has been updated!",
+          });
+        } else {
+          const data = await response.json();
+          setSubmitResult({
+            type: "error",
+            message: data.error || "Failed to update. Please try again.",
+          });
+        }
+      } else {
+        // New user - go through Telegram connect flow
+        const response = await fetch("/api/telegram/connect", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: formData.name.trim(),
+            walletAddress: formData.walletAddress,
+            timezone: formData.timezone,
+            notificationHours: formData.notificationHours,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          setDeepLink(data.deepLink);
+          setConnectStep("connect");
+        } else {
+          setSubmitResult({
+            type: "error",
+            message: data.error || "Failed to connect. Please try again.",
+          });
+        }
       }
     } catch {
       setSubmitResult({
@@ -147,6 +226,7 @@ export default function SignupPage() {
   };
 
   const timezones = getTimezones();
+  const isExistingUser = hasCheckedUser && existingUser !== null;
 
   return (
     <main className="min-h-screen bg-background p-4 md:p-8">
@@ -178,6 +258,41 @@ export default function SignupPage() {
                 )}
 
                 <div className="space-y-2">
+                  <Label htmlFor="walletAddress">
+                    Wallet / Delegate Address
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="walletAddress"
+                      placeholder="0x..."
+                      value={formData.walletAddress}
+                      onChange={(e) => {
+                        setFormData({
+                          ...formData,
+                          walletAddress: e.target.value,
+                        });
+                        setSubmitResult(null);
+                      }}
+                    />
+                    {isCheckingUser && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                      </div>
+                    )}
+                  </div>
+                  {errors.walletAddress && (
+                    <p className="text-sm text-destructive">
+                      {errors.walletAddress}
+                    </p>
+                  )}
+                  {isExistingUser && (
+                    <p className="text-sm text-green-600 dark:text-green-400">
+                      Telegram connected. You can update your schedule below.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
                   <Input
                     id="name"
@@ -189,28 +304,6 @@ export default function SignupPage() {
                   />
                   {errors.name && (
                     <p className="text-sm text-destructive">{errors.name}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="walletAddress">
-                    Wallet / Delegate Address
-                  </Label>
-                  <Input
-                    id="walletAddress"
-                    placeholder="0x..."
-                    value={formData.walletAddress}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        walletAddress: e.target.value,
-                      })
-                    }
-                  />
-                  {errors.walletAddress && (
-                    <p className="text-sm text-destructive">
-                      {errors.walletAddress}
-                    </p>
                   )}
                 </div>
 
@@ -262,9 +355,15 @@ export default function SignupPage() {
                 <Button
                   type="submit"
                   className="w-full"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isCheckingUser}
                 >
-                  {isSubmitting ? "Connecting..." : "Connect Telegram"}
+                  {isSubmitting
+                    ? isExistingUser
+                      ? "Updating..."
+                      : "Connecting..."
+                    : isExistingUser
+                      ? "Update Schedule"
+                      : "Connect Telegram"}
                 </Button>
 
                 <p className="text-center text-sm text-muted-foreground">
