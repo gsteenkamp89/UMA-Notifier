@@ -55,26 +55,87 @@ export function shouldNotify(
   return lastNotifiedHour !== currentHour;
 }
 
+export function isValidTimezone(timezone: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: timezone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getTimezoneOffset(timezone: string): number {
+  const now = new Date();
+  const utcDate = new Date(now.toLocaleString("en-US", { timeZone: "UTC" }));
+  const tzDate = new Date(now.toLocaleString("en-US", { timeZone: timezone }));
+  return (tzDate.getTime() - utcDate.getTime()) / (1000 * 60);
+}
+
+function formatOffset(offsetMinutes: number): string {
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absMinutes = Math.abs(offsetMinutes);
+  const hours = Math.floor(absMinutes / 60);
+  const minutes = absMinutes % 60;
+  return `GMT${sign}${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
+}
+
+function formatTimezoneName(timezone: string): string {
+  // Convert "America/New_York" to "America/New York"
+  return timezone.replace(/_/g, " ");
+}
+
+let cachedTimezones: { value: string; label: string }[] | null = null;
+
+// Only include canonical Continent/City format timezones
+const CANONICAL_PREFIXES = [
+  "Africa/",
+  "America/",
+  "Antarctica/",
+  "Asia/",
+  "Atlantic/",
+  "Australia/",
+  "Europe/",
+  "Indian/",
+  "Pacific/",
+];
+
+function isCanonicalTimezone(tz: string): boolean {
+  if (tz === "UTC") return true;
+  return CANONICAL_PREFIXES.some((prefix) => tz.startsWith(prefix));
+}
+
 export function getTimezones(): { value: string; label: string }[] {
-  return [
-    { value: "America/New_York", label: "Eastern Time (ET)" },
-    { value: "America/Chicago", label: "Central Time (CT)" },
-    { value: "America/Denver", label: "Mountain Time (MT)" },
-    { value: "America/Los_Angeles", label: "Pacific Time (PT)" },
-    { value: "America/Anchorage", label: "Alaska Time (AKT)" },
-    { value: "Pacific/Honolulu", label: "Hawaii Time (HT)" },
-    { value: "Europe/London", label: "London (GMT/BST)" },
-    { value: "Europe/Paris", label: "Central European (CET)" },
-    { value: "Europe/Helsinki", label: "Eastern European (EET)" },
-    { value: "Asia/Dubai", label: "Gulf Standard (GST)" },
-    { value: "Asia/Kolkata", label: "India Standard (IST)" },
-    { value: "Asia/Singapore", label: "Singapore (SGT)" },
-    { value: "Asia/Tokyo", label: "Japan Standard (JST)" },
-    { value: "Asia/Shanghai", label: "China Standard (CST)" },
-    { value: "Australia/Sydney", label: "Australian Eastern (AEST)" },
-    { value: "Pacific/Auckland", label: "New Zealand (NZST)" },
-    { value: "UTC", label: "UTC" },
-  ];
+  if (cachedTimezones) {
+    return cachedTimezones;
+  }
+
+  const allTimezones = Intl.supportedValuesOf("timeZone");
+  const canonicalTimezones = allTimezones.filter(isCanonicalTimezone);
+
+  const timezonesWithOffset = canonicalTimezones.map((tz) => {
+    const offset = getTimezoneOffset(tz);
+    const offsetStr = formatOffset(offset);
+    return {
+      value: tz,
+      label: `(${offsetStr}) ${formatTimezoneName(tz)}`,
+      offset,
+    };
+  });
+
+  // Sort by offset, then alphabetically by name
+  timezonesWithOffset.sort((a, b) => {
+    if (a.offset !== b.offset) {
+      return a.offset - b.offset;
+    }
+    return a.value.localeCompare(b.value);
+  });
+
+  cachedTimezones = timezonesWithOffset.map(({ value, label }) => ({
+    value,
+    label,
+  }));
+
+  return cachedTimezones;
 }
 
 export function detectTimezone(): string {
