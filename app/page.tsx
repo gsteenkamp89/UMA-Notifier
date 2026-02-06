@@ -10,7 +10,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -158,7 +157,6 @@ export default function SignupPage() {
       <div className="mx-auto max-w-lg">
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">UMA Vote Notifier</CardTitle>
             <CardDescription>
               Get Telegram notifications when you need to commit or reveal votes
               during active UMA voting rounds.

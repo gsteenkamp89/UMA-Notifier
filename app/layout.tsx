@@ -1,16 +1,9 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import { Header } from "@/components/Header";
+import { cn } from "@/lib/utils";
+import { Providers } from "@/providers/Providers";
+import { halyardDisplay } from "./fonts";
 
 export const metadata: Metadata = {
   title: "UMA Vote Notifier",
@@ -23,11 +16,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
+    <html
+      suppressHydrationWarning
+      lang="en"
+      className={cn("scroll-smooth", halyardDisplay.variable)}
+    >
+      <body className="min-h-dvh h-full items-center flex flex-col bg-background text-text w-screen">
+        <Providers>
+          <Header />
+          {children}
+        </Providers>
       </body>
     </html>
   );
