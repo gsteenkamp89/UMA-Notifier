@@ -29,8 +29,7 @@ export async function POST(request: NextRequest) {
       name: data.name,
       walletAddress: data.walletAddress,
       timezone: data.timezone,
-      notificationWindow: data.notificationWindow,
-      notificationInterval: data.notificationInterval,
+      notificationHours: data.notificationHours,
     });
 
     const deepLink = getDeepLink(token);

@@ -20,24 +20,10 @@ const telegramChatId = z.string().refine(
   { message: "Invalid Telegram chat ID format" },
 );
 
-const notificationWindow = z.object({
-  startHour: z
-    .number()
-    .int()
-    .min(0, "Start hour must be between 0-23")
-    .max(23, "Start hour must be between 0-23"),
-  endHour: z
-    .number()
-    .int()
-    .min(0, "End hour must be between 0-23")
-    .max(23, "End hour must be between 0-23"),
-});
-
-const notificationInterval = z
-  .number()
-  .refine((val): val is 30 | 60 | 120 => [30, 60, 120].includes(val), {
-    message: "Notification interval must be 30, 60, or 120 minutes",
-  });
+const notificationHours = z
+  .array(z.number().int().min(0).max(23))
+  .min(1, "At least one notification hour is required")
+  .transform((hours) => [...new Set(hours)].sort((a, b) => a - b));
 
 // ============ User Schemas ============
 
@@ -49,8 +35,7 @@ export const createUserSchema = z.object({
   walletAddress: ethereumAddress,
   telegramChatId: telegramChatId,
   timezone: z.string().min(1, "Timezone is required"),
-  notificationWindow: notificationWindow,
-  notificationInterval: notificationInterval,
+  notificationHours: notificationHours,
 });
 
 export const connectTelegramSchema = z.object({
@@ -60,8 +45,7 @@ export const connectTelegramSchema = z.object({
     .transform((val) => val.trim()),
   walletAddress: ethereumAddress,
   timezone: z.string().min(1, "Timezone is required"),
-  notificationWindow: notificationWindow,
-  notificationInterval: notificationInterval,
+  notificationHours: notificationHours,
 });
 
 export const updateUserSchema = z.object({
@@ -73,8 +57,7 @@ export const updateUserSchema = z.object({
     .optional(),
   telegramChatId: telegramChatId.optional(),
   timezone: z.string().min(1, "Timezone cannot be empty").optional(),
-  notificationWindow: notificationWindow.optional(),
-  notificationInterval: notificationInterval.optional(),
+  notificationHours: notificationHours.optional(),
 });
 
 export const walletQuerySchema = z.object({

@@ -26,8 +26,7 @@ export async function POST(request: NextRequest) {
       walletAddress: validatedBody.walletAddress,
       telegramChatId: validatedBody.telegramChatId,
       timezone: validatedBody.timezone,
-      notificationWindow: validatedBody.notificationWindow,
-      notificationInterval: validatedBody.notificationInterval,
+      notificationHours: validatedBody.notificationHours,
     });
 
     return NextResponse.json(user, { status: 201 });

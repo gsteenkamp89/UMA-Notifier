@@ -75,25 +75,17 @@ export async function sendConnectionSuccessMessage(
     name: string;
     walletAddress: string;
     timezone: string;
-    notificationWindow: { startHour: number; endHour: number };
-    notificationInterval: 30 | 60 | 120;
+    notificationHours: number[];
   },
 ): Promise<boolean> {
-  const {
-    name,
-    walletAddress,
-    timezone,
-    notificationWindow,
-    notificationInterval,
-  } = params;
+  const { name, walletAddress, timezone, notificationHours } = params;
   const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
   const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
-  const intervalText =
-    notificationInterval === 30
-      ? "every 30 minutes"
-      : notificationInterval === 60
-        ? "every hour"
-        : "every 2 hours";
+
+  const hoursText =
+    notificationHours.length <= 5
+      ? notificationHours.map(formatHour).join(", ")
+      : `${notificationHours.length} hours selected`;
 
   const text = `*You're all set, ${name}!*
 
@@ -102,8 +94,7 @@ You'll now receive notifications when you need to commit or reveal votes during 
 *Your notification schedule:*
 • Wallet: \`${truncatedAddress}\`
 • Timezone: ${timezone}
-• Active hours: ${formatHour(notificationWindow.startHour)} - ${formatHour(notificationWindow.endHour)}
-• Reminder frequency: ${intervalText}
+• Notification hours: ${hoursText}
 
 To unsubscribe or update your preferences, visit our website.`;
 

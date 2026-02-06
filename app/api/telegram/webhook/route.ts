@@ -92,8 +92,7 @@ async function handleStartWithToken(chatId: string, token: string) {
     walletAddress: pending.walletAddress,
     telegramChatId: chatId,
     timezone: pending.timezone,
-    notificationWindow: pending.notificationWindow,
-    notificationInterval: pending.notificationInterval,
+    notificationHours: pending.notificationHours,
   });
 
   // Create the user and delete the pending registration
@@ -102,8 +101,7 @@ async function handleStartWithToken(chatId: string, token: string) {
     walletAddress: pending.walletAddress,
     telegramChatId: chatId,
     timezone: pending.timezone,
-    notificationWindow: pending.notificationWindow,
-    notificationInterval: pending.notificationInterval,
+    notificationHours: pending.notificationHours,
   });
 
   await deletePendingRegistration(token);
@@ -115,8 +113,7 @@ async function handleStartWithToken(chatId: string, token: string) {
     walletAddress: user.walletAddress,
     telegramChatId: user.telegramChatId,
     timezone: user.timezone,
-    notificationWindow: user.notificationWindow,
-    notificationInterval: user.notificationInterval,
+    notificationHours: user.notificationHours,
   });
 
   // Send success message with schedule details
@@ -124,8 +121,7 @@ async function handleStartWithToken(chatId: string, token: string) {
     name: pending.name,
     walletAddress: pending.walletAddress,
     timezone: pending.timezone,
-    notificationWindow: pending.notificationWindow,
-    notificationInterval: pending.notificationInterval,
+    notificationHours: pending.notificationHours,
   });
 }
 
