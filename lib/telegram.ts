@@ -72,13 +72,12 @@ To subscribe to notifications, please visit our website and use the "Connect Tel
 export async function sendConnectionSuccessMessage(
   chatId: string,
   params: {
-    name: string;
     walletAddress: string;
     timezone: string;
     notificationHours: number[];
   },
 ): Promise<boolean> {
-  const { name, walletAddress, timezone, notificationHours } = params;
+  const { walletAddress, timezone, notificationHours } = params;
   const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
   const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
 
@@ -87,7 +86,7 @@ export async function sendConnectionSuccessMessage(
       ? notificationHours.map(formatHour).join(", ")
       : `${notificationHours.length} hours selected`;
 
-  const text = `*You're all set, ${name}!*
+  const text = `*You're all set!*
 
 You'll now receive notifications when you need to commit or reveal votes during active UMA voting rounds.
 

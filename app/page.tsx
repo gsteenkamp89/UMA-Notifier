@@ -32,14 +32,12 @@ import {
 type ConnectStep = "form" | "connect";
 
 interface FormData {
-  name: string;
   walletAddress: string;
   timezone: string;
   notificationHours: number[];
 }
 
 interface FormErrors {
-  name?: string;
   walletAddress?: string;
   timezone?: string;
   notificationHours?: string;
@@ -47,7 +45,6 @@ interface FormErrors {
 
 interface User {
   id: string;
-  name: string;
   walletAddress: string;
   telegramChatId: string;
   timezone: string;
@@ -69,7 +66,6 @@ async function fetchUser(walletAddress: string): Promise<User | null> {
 
 export default function SignupPage() {
   const [formData, setFormData] = useState<FormData>({
-    name: "",
     walletAddress: "",
     timezone: "UTC",
     notificationHours: [],
@@ -115,7 +111,6 @@ export default function SignupPage() {
     if (existingUser) {
       setFormData((prev) => ({
         ...prev,
-        name: existingUser.name,
         timezone: existingUser.timezone,
         notificationHours: existingUser.notificationHours,
       }));
@@ -124,10 +119,6 @@ export default function SignupPage() {
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
-
-    if (!formData.name.trim()) {
-      newErrors.name = "Name is required";
-    }
 
     if (!formData.walletAddress) {
       newErrors.walletAddress = "Wallet address is required";
@@ -168,7 +159,6 @@ export default function SignupPage() {
           },
           body: JSON.stringify({
             walletAddress: formData.walletAddress,
-            name: formData.name.trim(),
             timezone: formData.timezone,
             notificationHours: formData.notificationHours,
           }),
@@ -194,7 +184,6 @@ export default function SignupPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            name: formData.name.trim(),
             walletAddress: formData.walletAddress,
             timezone: formData.timezone,
             notificationHours: formData.notificationHours,
@@ -294,21 +283,6 @@ export default function SignupPage() {
                     <p className="text-sm text-green-600 dark:text-green-400">
                       Telegram connected. You can update your schedule below.
                     </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="name">Name</Label>
-                  <Input
-                    id="name"
-                    placeholder="Your name"
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                  />
-                  {errors.name && (
-                    <p className="text-sm text-destructive">{errors.name}</p>
                   )}
                 </div>
 

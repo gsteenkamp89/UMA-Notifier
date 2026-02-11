@@ -9,7 +9,6 @@ import {
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
   walletAddress: text("wallet_address").notNull().unique(),
   telegramChatId: text("telegram_chat_id").notNull(),
   timezone: text("timezone").notNull(),
@@ -27,7 +26,6 @@ export const users = pgTable("users", {
 
 export const pendingRegistrations = pgTable("pending_registrations", {
   token: uuid("token").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
   walletAddress: text("wallet_address").notNull(),
   timezone: text("timezone").notNull(),
   notificationHours: jsonb("notification_hours").$type<number[]>().notNull(),
