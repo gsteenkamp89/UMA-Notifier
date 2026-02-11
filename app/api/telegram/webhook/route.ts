@@ -88,7 +88,6 @@ async function handleStartWithToken(chatId: string, token: string) {
 
   console.log("[REGISTRATION] Creating user:", {
     timestamp: new Date().toISOString(),
-    name: pending.name,
     walletAddress: pending.walletAddress,
     telegramChatId: chatId,
     timezone: pending.timezone,
@@ -97,7 +96,6 @@ async function handleStartWithToken(chatId: string, token: string) {
 
   // Create the user and delete the pending registration
   const user = await createUser({
-    name: pending.name,
     walletAddress: pending.walletAddress,
     telegramChatId: chatId,
     timezone: pending.timezone,
@@ -109,7 +107,6 @@ async function handleStartWithToken(chatId: string, token: string) {
   console.log("[REGISTRATION] User created successfully:", {
     timestamp: new Date().toISOString(),
     userId: user.id,
-    name: user.name,
     walletAddress: user.walletAddress,
     telegramChatId: user.telegramChatId,
     timezone: user.timezone,
@@ -118,7 +115,6 @@ async function handleStartWithToken(chatId: string, token: string) {
 
   // Send success message with schedule details
   await sendConnectionSuccessMessage(chatId, {
-    name: pending.name,
     walletAddress: pending.walletAddress,
     timezone: pending.timezone,
     notificationHours: pending.notificationHours,

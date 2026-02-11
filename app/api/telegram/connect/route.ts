@@ -26,7 +26,6 @@ export async function POST(request: NextRequest) {
 
     // Create pending registration
     const token = await createPendingRegistration({
-      name: data.name,
       walletAddress: data.walletAddress,
       timezone: data.timezone,
       notificationHours: data.notificationHours,

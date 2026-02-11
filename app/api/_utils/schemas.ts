@@ -28,10 +28,6 @@ const notificationHours = z
 // ============ User Schemas ============
 
 export const createUserSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .transform((val) => val.trim()),
   walletAddress: ethereumAddress,
   telegramChatId: telegramChatId,
   timezone: z.string().min(1, "Timezone is required"),
@@ -39,10 +35,6 @@ export const createUserSchema = z.object({
 });
 
 export const connectTelegramSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .transform((val) => val.trim()),
   walletAddress: ethereumAddress,
   timezone: z.string().min(1, "Timezone is required"),
   notificationHours: notificationHours,
@@ -50,11 +42,6 @@ export const connectTelegramSchema = z.object({
 
 export const updateUserSchema = z.object({
   walletAddress: ethereumAddress,
-  name: z
-    .string()
-    .min(1, "Name cannot be empty")
-    .transform((val) => val.trim())
-    .optional(),
   telegramChatId: telegramChatId.optional(),
   timezone: z.string().min(1, "Timezone cannot be empty").optional(),
   notificationHours: notificationHours.optional(),

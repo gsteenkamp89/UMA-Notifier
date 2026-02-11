@@ -7,7 +7,6 @@ const PENDING_TTL_SECONDS = 15 * 60; // 15 minutes
 // ============ User Functions ============
 
 export type CreateUserInput = {
-  name: string;
   walletAddress: string;
   telegramChatId: string;
   timezone: string;
@@ -23,7 +22,6 @@ export async function createUser(input: CreateUserInput): Promise<User> {
   const [user] = await db
     .insert(users)
     .values({
-      name: input.name,
       walletAddress: input.walletAddress.toLowerCase(),
       telegramChatId: input.telegramChatId,
       timezone: input.timezone,
@@ -93,7 +91,6 @@ export async function deleteUser(walletAddress: string): Promise<boolean> {
 // ============ Pending Registration Functions ============
 
 export type CreatePendingRegistrationInput = {
-  name: string;
   walletAddress: string;
   timezone: string;
   notificationHours: number[];
@@ -107,7 +104,6 @@ export async function createPendingRegistration(
   const [pending] = await db
     .insert(pendingRegistrations)
     .values({
-      name: data.name,
       walletAddress: data.walletAddress.toLowerCase(),
       timezone: data.timezone,
       notificationHours: data.notificationHours,
@@ -135,7 +131,6 @@ export async function getPendingRegistration(
   }
 
   return {
-    name: pending.name,
     walletAddress: pending.walletAddress,
     timezone: pending.timezone,
     notificationHours: pending.notificationHours,

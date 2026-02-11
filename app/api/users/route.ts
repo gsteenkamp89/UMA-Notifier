@@ -22,7 +22,6 @@ export async function POST(request: NextRequest) {
     const validatedBody = validateBodyParams(body, createUserSchema);
 
     const user = await createUser({
-      name: validatedBody.name,
       walletAddress: validatedBody.walletAddress,
       telegramChatId: validatedBody.telegramChatId,
       timezone: validatedBody.timezone,
