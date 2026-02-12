@@ -1,5 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { createPendingRegistration, getUserByWallet } from "@/lib/db/queries";
+import {
+  createPendingRegistration,
+  getUserByWalletAddress,
+} from "@/lib/db/queries";
 import { getDeepLink } from "@/lib/telegram";
 import { validateBodyParams } from "../../_utils/_validation";
 import { validateSameOrigin } from "../../_utils/auth";
@@ -15,18 +18,20 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const data = validateBodyParams(body, connectTelegramSchema);
 
-    // Check if wallet is already registered
-    const existingUser = await getUserByWallet(data.walletAddress);
-    if (existingUser) {
-      throw new HttpError({
-        statusCode: 409,
-        msg: "This wallet address is already registered",
-      });
+    // Check if any wallet is already registered
+    for (const wallet of data.wallets) {
+      const existingUser = await getUserByWalletAddress(wallet.address);
+      if (existingUser) {
+        throw new HttpError({
+          statusCode: 409,
+          msg: `Wallet ${wallet.address} is already registered`,
+        });
+      }
     }
 
-    // Create pending registration
+    // Create pending registration with all wallets
     const token = await createPendingRegistration({
-      walletAddress: data.walletAddress,
+      wallets: data.wallets,
       timezone: data.timezone,
       notificationHours: data.notificationHours,
     });

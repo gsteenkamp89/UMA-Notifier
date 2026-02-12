@@ -8,25 +8,27 @@ import { Button } from "@/components/ui/button";
 
 interface TelegramConnectProps {
   deepLink: string;
-  walletAddress: string;
+  walletCount: number;
+  firstWalletAddress?: string;
   onBack: () => void;
 }
 
 export function TelegramConnect({
   deepLink,
-  walletAddress,
+  walletCount,
+  firstWalletAddress,
   onBack,
 }: TelegramConnectProps) {
   const [isRegistered, setIsRegistered] = useState(false);
   const [isPolling, setIsPolling] = useState(true);
 
   useEffect(() => {
-    if (!walletAddress || isRegistered) return;
+    if (!firstWalletAddress || isRegistered) return;
 
     const checkRegistration = async () => {
       try {
         const response = await fetch(
-          `/api/users?wallet=${encodeURIComponent(walletAddress)}`,
+          `/api/users?wallet=${encodeURIComponent(firstWalletAddress)}`,
         );
         if (response.ok) {
           setIsRegistered(true);
@@ -53,7 +55,7 @@ export function TelegramConnect({
       clearInterval(interval);
       clearTimeout(timeout);
     };
-  }, [walletAddress, isRegistered]);
+  }, [firstWalletAddress, isRegistered]);
 
   if (isRegistered) {
     return (
@@ -78,8 +80,9 @@ export function TelegramConnect({
           </div>
           <h3 className="text-lg font-semibold">Registration Complete!</h3>
           <p className="text-sm text-muted-foreground">
-            You're all set. Check your Telegram for a confirmation message with
-            your notification schedule.
+            You're all set with {walletCount} wallet{walletCount > 1 ? "s" : ""}
+            . Check your Telegram for a confirmation message with your
+            notification schedule.
           </p>
         </div>
 
