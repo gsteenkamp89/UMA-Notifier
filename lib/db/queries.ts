@@ -1,35 +1,53 @@
 import { eq, lt } from "drizzle-orm";
-import { db, pendingRegistrations, users } from "./index";
-import type { PendingRegistration, User } from "./schema";
+import { db, pendingRegistrations, users, wallets } from "./index";
+import type {
+  PendingRegistration,
+  PendingWallet,
+  User,
+  VotingResponsibility,
+  Wallet,
+} from "./schema";
 
 const PENDING_TTL_SECONDS = 15 * 60; // 15 minutes
 
 // ============ User Functions ============
 
 export type CreateUserInput = {
-  walletAddress: string;
+  wallets: Array<{
+    address: string;
+    responsibilities: VotingResponsibility[];
+  }>;
   telegramChatId: string;
   timezone: string;
   notificationHours: number[];
 };
 
-export async function createUser(input: CreateUserInput): Promise<User> {
-  const existing = await getUserByWallet(input.walletAddress);
-  if (existing) {
-    throw new Error("User with this wallet address already exists");
-  }
-
+export async function createUser(
+  input: CreateUserInput,
+): Promise<{ user: User; wallets: Wallet[] }> {
+  // Create user first
   const [user] = await db
     .insert(users)
     .values({
-      walletAddress: input.walletAddress.toLowerCase(),
       telegramChatId: input.telegramChatId,
       timezone: input.timezone,
       notificationHours: input.notificationHours,
     })
     .returning();
 
-  return user;
+  // Create all wallets
+  const walletRecords = await db
+    .insert(wallets)
+    .values(
+      input.wallets.map((w) => ({
+        userId: user.id,
+        address: w.address.toLowerCase(),
+        responsibilities: w.responsibilities,
+      })),
+    )
+    .returning();
+
+  return { user, wallets: walletRecords };
 }
 
 export async function getUserById(id: string): Promise<User | null> {
@@ -37,19 +55,45 @@ export async function getUserById(id: string): Promise<User | null> {
   return user ?? null;
 }
 
-export async function getUserByWallet(
-  walletAddress: string,
+export async function getUserByTelegramChatId(
+  telegramChatId: string,
 ): Promise<User | null> {
   const [user] = await db
     .select()
     .from(users)
-    .where(eq(users.walletAddress, walletAddress.toLowerCase()))
+    .where(eq(users.telegramChatId, telegramChatId))
     .limit(1);
   return user ?? null;
 }
 
+export async function getUserByWalletAddress(
+  walletAddress: string,
+): Promise<{ user: User; wallet: Wallet } | null> {
+  const result = await db
+    .select({ user: users, wallet: wallets })
+    .from(wallets)
+    .innerJoin(users, eq(wallets.userId, users.id))
+    .where(eq(wallets.address, walletAddress.toLowerCase()))
+    .limit(1);
+
+  if (result.length === 0) return null;
+  return result[0];
+}
+
 export async function getAllUsers(): Promise<User[]> {
   return db.select().from(users);
+}
+
+export async function getAllUsersWithWallets(): Promise<
+  Array<{ user: User; wallets: Wallet[] }>
+> {
+  const allUsers = await db.select().from(users);
+  const allWallets = await db.select().from(wallets);
+
+  return allUsers.map((user) => ({
+    user,
+    wallets: allWallets.filter((w) => w.userId === user.id),
+  }));
 }
 
 export async function updateUser(
@@ -64,34 +108,83 @@ export async function updateUser(
   return user ?? null;
 }
 
-export async function updateUserNotification(
-  id: string,
+export async function deleteUserById(id: string): Promise<boolean> {
+  // Wallets are deleted via cascade
+  const result = await db
+    .delete(users)
+    .where(eq(users.id, id))
+    .returning({ id: users.id });
+  return result.length > 0;
+}
+
+// ============ Wallet Functions ============
+
+export async function getWalletsByUserId(userId: string): Promise<Wallet[]> {
+  return db.select().from(wallets).where(eq(wallets.userId, userId));
+}
+
+export async function getWalletById(id: string): Promise<Wallet | null> {
+  const [wallet] = await db
+    .select()
+    .from(wallets)
+    .where(eq(wallets.id, id))
+    .limit(1);
+  return wallet ?? null;
+}
+
+export async function addWalletToUser(
+  userId: string,
+  address: string,
+  responsibilities: VotingResponsibility[],
+): Promise<Wallet> {
+  const [wallet] = await db
+    .insert(wallets)
+    .values({
+      userId,
+      address: address.toLowerCase(),
+      responsibilities,
+    })
+    .returning();
+  return wallet;
+}
+
+export async function removeWallet(walletId: string): Promise<boolean> {
+  const result = await db
+    .delete(wallets)
+    .where(eq(wallets.id, walletId))
+    .returning({ id: wallets.id });
+  return result.length > 0;
+}
+
+export async function updateWalletNotification(
+  walletId: string,
   roundId: number,
   hour: number,
 ): Promise<void> {
   await db
-    .update(users)
+    .update(wallets)
     .set({
-      lastNotifiedAt: new Date(),
       lastNotifiedRound: roundId,
       lastNotifiedHour: hour,
       updatedAt: new Date(),
     })
-    .where(eq(users.id, id));
+    .where(eq(wallets.id, walletId));
 }
 
-export async function deleteUser(walletAddress: string): Promise<boolean> {
-  const result = await db
-    .delete(users)
-    .where(eq(users.walletAddress, walletAddress.toLowerCase()))
-    .returning({ id: users.id });
-  return result.length > 0;
+export async function updateUserLastNotifiedAt(userId: string): Promise<void> {
+  await db
+    .update(users)
+    .set({
+      lastNotifiedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId));
 }
 
 // ============ Pending Registration Functions ============
 
 export type CreatePendingRegistrationInput = {
-  walletAddress: string;
+  wallets: PendingWallet[];
   timezone: string;
   notificationHours: number[];
 };
@@ -104,7 +197,10 @@ export async function createPendingRegistration(
   const [pending] = await db
     .insert(pendingRegistrations)
     .values({
-      walletAddress: data.walletAddress.toLowerCase(),
+      wallets: data.wallets.map((w) => ({
+        ...w,
+        address: w.address.toLowerCase(),
+      })),
       timezone: data.timezone,
       notificationHours: data.notificationHours,
       expiresAt,
@@ -131,7 +227,7 @@ export async function getPendingRegistration(
   }
 
   return {
-    walletAddress: pending.walletAddress,
+    wallets: pending.wallets,
     timezone: pending.timezone,
     notificationHours: pending.notificationHours,
     createdAt: pending.createdAt,

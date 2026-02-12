@@ -3,7 +3,7 @@ import {
   createUser,
   deletePendingRegistration,
   getPendingRegistration,
-  getUserByWallet,
+  getUserByWalletAddress,
 } from "@/lib/db/queries";
 import {
   sendConnectionErrorMessage,
@@ -74,29 +74,31 @@ async function handleStartWithToken(chatId: string, token: string) {
     return;
   }
 
-  // Check if wallet was registered while user was clicking the link
-  const existingUser = await getUserByWallet(pending.walletAddress);
-  if (existingUser) {
-    console.log("[REGISTRATION] Failed - wallet already registered:", {
-      timestamp: new Date().toISOString(),
-      chatId,
-      walletAddress: pending.walletAddress,
-    });
-    await sendConnectionErrorMessage(chatId);
-    return;
+  // Check if any wallet was registered while user was clicking the link
+  for (const wallet of pending.wallets) {
+    const existingUser = await getUserByWalletAddress(wallet.address);
+    if (existingUser) {
+      console.log("[REGISTRATION] Failed - wallet already registered:", {
+        timestamp: new Date().toISOString(),
+        chatId,
+        walletAddress: wallet.address,
+      });
+      await sendConnectionErrorMessage(chatId);
+      return;
+    }
   }
 
   console.log("[REGISTRATION] Creating user:", {
     timestamp: new Date().toISOString(),
-    walletAddress: pending.walletAddress,
+    wallets: pending.wallets.map((w) => w.address),
     telegramChatId: chatId,
     timezone: pending.timezone,
     notificationHours: pending.notificationHours,
   });
 
-  // Create the user and delete the pending registration
-  const user = await createUser({
-    walletAddress: pending.walletAddress,
+  // Create the user with all wallets and delete the pending registration
+  const { user, wallets } = await createUser({
+    wallets: pending.wallets,
     telegramChatId: chatId,
     timezone: pending.timezone,
     notificationHours: pending.notificationHours,
@@ -107,7 +109,7 @@ async function handleStartWithToken(chatId: string, token: string) {
   console.log("[REGISTRATION] User created successfully:", {
     timestamp: new Date().toISOString(),
     userId: user.id,
-    walletAddress: user.walletAddress,
+    walletCount: wallets.length,
     telegramChatId: user.telegramChatId,
     timezone: user.timezone,
     notificationHours: user.notificationHours,
@@ -115,7 +117,7 @@ async function handleStartWithToken(chatId: string, token: string) {
 
   // Send success message with schedule details
   await sendConnectionSuccessMessage(chatId, {
-    walletAddress: pending.walletAddress,
+    wallets: pending.wallets.map((w) => w.address),
     timezone: pending.timezone,
     notificationHours: pending.notificationHours,
   });

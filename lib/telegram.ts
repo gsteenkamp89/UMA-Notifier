@@ -1,3 +1,5 @@
+import type { VotingResponsibility } from "@/types";
+
 const TELEGRAM_API_BASE = "https://api.telegram.org/bot";
 
 function getBotToken(): string {
@@ -61,6 +63,43 @@ ${actionMessage}
 *Wallet:* \`${truncatedAddress}\``;
 }
 
+const truncateAddress = (addr: string) =>
+  `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+
+export function formatWalletVoteNotification(params: {
+  walletAddress: string;
+  roundId: number;
+  pendingRequestsCount: number;
+  actionsRequired: Array<{
+    responsibility: VotingResponsibility;
+    action: "commit" | "reveal";
+  }>;
+}): string {
+  const { walletAddress, roundId, pendingRequestsCount, actionsRequired } =
+    params;
+
+  const actionLines = actionsRequired.map((item) => {
+    const actionLabel = item.action === "commit" ? "Commit" : "Reveal";
+    if (item.responsibility.type === "staker") {
+      return `• ${actionLabel} your vote (your tokens)`;
+    } else {
+      const delegator = truncateAddress(item.responsibility.delegatorAddress);
+      return `• ${actionLabel} vote for \`${delegator}\` (delegated)`;
+    }
+  });
+
+  return `*UMA Vote Action Required*
+
+*Round:* ${roundId}
+*Pending Requests:* ${pendingRequestsCount}
+*Wallet:* \`${truncateAddress(walletAddress)}\`
+
+*Actions needed:*
+${actionLines.join("\n")}
+
+Please complete these actions before the phase ends.`;
+}
+
 export async function sendWelcomeMessage(chatId: string): Promise<boolean> {
   const text = `Welcome to UMA Vote Notifier!
 
@@ -72,14 +111,19 @@ To subscribe to notifications, please visit our website and use the "Connect Tel
 export async function sendConnectionSuccessMessage(
   chatId: string,
   params: {
-    walletAddress: string;
+    wallets: string[];
     timezone: string;
     notificationHours: number[];
   },
 ): Promise<boolean> {
-  const { walletAddress, timezone, notificationHours } = params;
-  const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const { wallets, timezone, notificationHours } = params;
   const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
+  const truncateAddress = (addr: string) =>
+    `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+
+  const walletsText = wallets
+    .map((addr) => `• \`${truncateAddress(addr)}\``)
+    .join("\n");
 
   const hoursText =
     notificationHours.length <= 5
@@ -91,7 +135,8 @@ export async function sendConnectionSuccessMessage(
 You'll now receive notifications when you need to commit or reveal votes during active UMA voting rounds.
 
 *Your notification schedule:*
-• Wallet: \`${truncatedAddress}\`
+*Wallets:*
+${walletsText}
 • Timezone: ${timezone}
 • Notification hours: ${hoursText}
 

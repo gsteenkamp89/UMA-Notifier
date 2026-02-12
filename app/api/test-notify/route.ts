@@ -1,16 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAllUsers } from "@/lib/db/queries";
-import { formatVoteStatusMessage, sendMessage } from "@/lib/telegram";
-import { getVoteStatus } from "@/lib/uma";
-import type { User } from "@/types";
+import { getAllUsersWithWallets } from "@/lib/db/queries";
+import { formatWalletVoteNotification, sendMessage } from "@/lib/telegram";
+import { getWalletVoteStatus } from "@/lib/uma";
+import type { User, Wallet } from "@/types";
 import { validateCronAuth } from "../_utils/auth";
 import { handleApiError } from "../_utils/errors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function processUser(user: User): Promise<{
-  userId: string;
+type WalletResult = {
+  walletId: string;
   walletAddress: string;
   notified: boolean;
   error?: string;
@@ -18,48 +18,47 @@ async function processUser(user: User): Promise<{
     roundId: number;
     phase: string;
     pendingRequestsCount: number;
-    hasCommitted: boolean;
-    hasRevealed: boolean;
+    committedAs: { staker: boolean; delegate: boolean };
+    revealedAs: { staker: boolean; delegate: boolean };
   };
-}> {
-  const result: {
-    userId: string;
-    walletAddress: string;
-    notified: boolean;
-    error?: string;
-    status?: {
-      roundId: number;
-      phase: string;
-      pendingRequestsCount: number;
-      hasCommitted: boolean;
-      hasRevealed: boolean;
-    };
-  } = {
-    userId: user.id,
-    walletAddress: user.walletAddress,
+};
+
+async function processWallet(
+  wallet: Wallet,
+  user: User,
+): Promise<WalletResult> {
+  const result: WalletResult = {
+    walletId: wallet.id,
+    walletAddress: wallet.address,
     notified: false,
   };
 
   try {
-    // Get vote status from UMA contract
-    const voteStatus = await getVoteStatus(user.walletAddress);
+    const voteStatus = await getWalletVoteStatus(
+      wallet.address,
+      wallet.responsibilities,
+    );
 
     result.status = {
       roundId: voteStatus.roundId,
       phase: voteStatus.phase,
       pendingRequestsCount: voteStatus.pendingRequestsCount,
-      hasCommitted: voteStatus.hasCommitted,
-      hasRevealed: voteStatus.hasRevealed,
+      committedAs: voteStatus.committedAs,
+      revealedAs: voteStatus.revealedAs,
     };
 
-    // Always send status message regardless of action required or notification window
-    const message = formatVoteStatusMessage({
+    // Always send notification for test (regardless of action required)
+    const message = formatWalletVoteNotification({
+      walletAddress: wallet.address,
       roundId: voteStatus.roundId,
-      phase: voteStatus.phase,
       pendingRequestsCount: voteStatus.pendingRequestsCount,
-      hasCommitted: voteStatus.hasCommitted,
-      hasRevealed: voteStatus.hasRevealed,
-      walletAddress: user.walletAddress,
+      actionsRequired:
+        voteStatus.actionsRequired.length > 0
+          ? voteStatus.actionsRequired
+          : wallet.responsibilities.map((r) => ({
+              responsibility: r,
+              action: voteStatus.phase as "commit" | "reveal",
+            })),
     });
 
     const sent = await sendMessage(user.telegramChatId, message);
@@ -71,7 +70,7 @@ async function processUser(user: User): Promise<{
     }
   } catch (error) {
     result.error = error instanceof Error ? error.message : "Unknown error";
-    console.error(`Error processing user ${user.id}:`, error);
+    console.error(`Error processing wallet ${wallet.address}:`, error);
   }
 
   return result;
@@ -81,9 +80,9 @@ export async function GET(request: NextRequest) {
   try {
     validateCronAuth(request);
 
-    const users = await getAllUsers();
+    const usersWithWallets = await getAllUsersWithWallets();
 
-    if (users.length === 0) {
+    if (usersWithWallets.length === 0) {
       return NextResponse.json({
         success: true,
         message: "No users to process",
@@ -92,21 +91,41 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Process all users in parallel
-    const results = await Promise.all(users.map(processUser));
+    // Process all wallets for all users
+    const allResults: Array<{
+      userId: string;
+      walletResults: WalletResult[];
+    }> = [];
 
-    const notifiedCount = results.filter((r) => r.notified).length;
+    for (const { user, wallets } of usersWithWallets) {
+      const walletResults = await Promise.all(
+        wallets.map((wallet) => processWallet(wallet, user)),
+      );
+      allResults.push({ userId: user.id, walletResults });
+    }
+
+    const totalNotified = allResults.reduce(
+      (sum, r) => sum + r.walletResults.filter((wr) => wr.notified).length,
+      0,
+    );
+
+    const totalProcessed = allResults.reduce(
+      (sum, r) => sum + r.walletResults.length,
+      0,
+    );
 
     console.log("Test notify completed:", {
-      processed: results.length,
-      notified: notifiedCount,
+      usersProcessed: allResults.length,
+      walletsProcessed: totalProcessed,
+      walletsNotified: totalNotified,
     });
 
     return NextResponse.json({
       success: true,
-      processed: results.length,
-      notified: notifiedCount,
-      details: results,
+      usersProcessed: allResults.length,
+      walletsProcessed: totalProcessed,
+      walletsNotified: totalNotified,
+      details: allResults,
     });
   } catch (error) {
     return handleApiError(error, "Test notify error");
