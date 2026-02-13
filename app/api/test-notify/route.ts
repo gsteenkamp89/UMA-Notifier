@@ -1,59 +1,84 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAllUsers } from "@/lib/db/queries";
-import { formatVoteStatusMessage, sendMessage } from "@/lib/telegram";
+import { getUserByWallet } from "@/lib/db/queries";
+import { sendMessage } from "@/lib/telegram";
 import { getVoteStatus } from "@/lib/uma";
-import type { User } from "@/types";
+import { validateQueryParams } from "../_utils/_validation";
 import { validateCronAuth } from "../_utils/auth";
-import { handleApiError } from "../_utils/errors";
+import { HttpError, handleApiError } from "../_utils/errors";
+import { walletQuerySchema } from "../_utils/schemas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function processUser(user: User): Promise<{
-  userId: string;
+function formatTestNotification(params: {
+  roundId: number;
+  phase: "commit" | "reveal";
+  pendingRequestsCount: number;
+  hasCommitted: boolean;
+  hasRevealed: boolean;
   walletAddress: string;
-  notified: boolean;
-  error?: string;
-  status?: {
-    roundId: number;
-    phase: string;
-    pendingRequestsCount: number;
-    hasCommitted: boolean;
-    hasRevealed: boolean;
-  };
-}> {
-  const result: {
-    userId: string;
-    walletAddress: string;
-    notified: boolean;
-    error?: string;
-    status?: {
-      roundId: number;
-      phase: string;
-      pendingRequestsCount: number;
-      hasCommitted: boolean;
-      hasRevealed: boolean;
-    };
-  } = {
-    userId: user.id,
-    walletAddress: user.walletAddress,
-    notified: false,
-  };
+}): string {
+  const {
+    roundId,
+    phase,
+    pendingRequestsCount,
+    hasCommitted,
+    hasRevealed,
+    walletAddress,
+  } = params;
+  const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const phaseLabel = phase === "commit" ? "Commit" : "Reveal";
+  const commitStatus = hasCommitted ? "Yes" : "No";
+  const revealStatus = hasRevealed ? "Yes" : "No";
 
+  let statusMessage: string;
+  if (pendingRequestsCount === 0) {
+    statusMessage = "No active votes this round.";
+  } else if (phase === "commit" && !hasCommitted) {
+    statusMessage = "Action needed: Please commit your vote.";
+  } else if (phase === "reveal" && hasCommitted && !hasRevealed) {
+    statusMessage = "Action needed: Please reveal your vote.";
+  } else {
+    statusMessage = "You're all caught up!";
+  }
+
+  return `🚧🚧🚧 *TEST NOTIFICATION* 🚧🚧🚧
+
+
+*Current Vote Status:*
+• Round: ${roundId}
+• Phase: ${phaseLabel}
+• Pending Requests: ${pendingRequestsCount}
+• Committed: ${commitStatus}
+• Revealed: ${revealStatus}
+
+${statusMessage}
+
+*Wallet:* \`${truncatedAddress}\`
+
+🚧🚧🚧 *END OF TEST* 🚧🚧🚧`;
+}
+
+export async function GET(request: NextRequest) {
   try {
+    validateCronAuth(request);
+
+    const { wallet } = validateQueryParams(request, walletQuerySchema);
+
+    const user = await getUserByWallet(wallet);
+
+    if (!user) {
+      throw new HttpError({
+        statusCode: 404,
+        msg: "No user found with this wallet address",
+      });
+    }
+
     // Get vote status from UMA contract
     const voteStatus = await getVoteStatus(user.walletAddress);
 
-    result.status = {
-      roundId: voteStatus.roundId,
-      phase: voteStatus.phase,
-      pendingRequestsCount: voteStatus.pendingRequestsCount,
-      hasCommitted: voteStatus.hasCommitted,
-      hasRevealed: voteStatus.hasRevealed,
-    };
-
-    // Always send status message regardless of action required or notification window
-    const message = formatVoteStatusMessage({
+    // Send test notification
+    const message = formatTestNotification({
       roundId: voteStatus.roundId,
       phase: voteStatus.phase,
       pendingRequestsCount: voteStatus.pendingRequestsCount,
@@ -64,49 +89,37 @@ async function processUser(user: User): Promise<{
 
     const sent = await sendMessage(user.telegramChatId, message);
 
-    if (sent) {
-      result.notified = true;
-    } else {
-      result.error = "Failed to send Telegram message";
-    }
-  } catch (error) {
-    result.error = error instanceof Error ? error.message : "Unknown error";
-    console.error(`Error processing user ${user.id}:`, error);
-  }
-
-  return result;
-}
-
-export async function GET(request: NextRequest) {
-  try {
-    validateCronAuth(request);
-
-    const users = await getAllUsers();
-
-    if (users.length === 0) {
-      return NextResponse.json({
-        success: true,
-        message: "No users to process",
-        processed: 0,
-        notified: 0,
+    if (!sent) {
+      throw new HttpError({
+        statusCode: 500,
+        msg: "Failed to send Telegram message",
       });
     }
 
-    // Process all users in parallel
-    const results = await Promise.all(users.map(processUser));
-
-    const notifiedCount = results.filter((r) => r.notified).length;
-
-    console.log("Test notify completed:", {
-      processed: results.length,
-      notified: notifiedCount,
+    console.log("[TEST-NOTIFY] Sent test notification:", {
+      timestamp: new Date().toISOString(),
+      walletAddress: user.walletAddress,
+      telegramChatId: user.telegramChatId,
+      voteStatus: {
+        roundId: voteStatus.roundId,
+        phase: voteStatus.phase,
+        pendingRequestsCount: voteStatus.pendingRequestsCount,
+        hasCommitted: voteStatus.hasCommitted,
+        hasRevealed: voteStatus.hasRevealed,
+      },
     });
 
     return NextResponse.json({
       success: true,
-      processed: results.length,
-      notified: notifiedCount,
-      details: results,
+      message: "Test notification sent",
+      wallet: user.walletAddress,
+      voteStatus: {
+        roundId: voteStatus.roundId,
+        phase: voteStatus.phase,
+        pendingRequestsCount: voteStatus.pendingRequestsCount,
+        hasCommitted: voteStatus.hasCommitted,
+        hasRevealed: voteStatus.hasRevealed,
+      },
     });
   } catch (error) {
     return handleApiError(error, "Test notify error");
