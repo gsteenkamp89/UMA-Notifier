@@ -12,8 +12,7 @@ export async function POST(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const body = await request.json();
-    const data = validateBodyParams(body, connectTelegramSchema);
+    const data = await validateBodyParams(request, connectTelegramSchema);
 
     // Check if wallet is already registered
     const existingUser = await getUserByWallet(data.walletAddress);

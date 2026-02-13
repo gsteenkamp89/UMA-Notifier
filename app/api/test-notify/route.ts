@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getUserByWallet } from "@/lib/db/queries";
 import { sendMessage } from "@/lib/telegram";
 import { getVoteStatus } from "@/lib/uma";
+import { validateQueryParams } from "../_utils/_validation";
 import { validateCronAuth } from "../_utils/auth";
 import { HttpError, handleApiError } from "../_utils/errors";
 import { walletQuerySchema } from "../_utils/schemas";
@@ -43,7 +44,6 @@ function formatTestNotification(params: {
 
   return `🚧🚧🚧 *TEST NOTIFICATION* 🚧🚧🚧
 
-This is a test message to verify your notification setup is working correctly.
 
 *Current Vote Status:*
 • Round: ${roundId}
@@ -63,18 +63,9 @@ export async function GET(request: NextRequest) {
   try {
     validateCronAuth(request);
 
-    const searchParams = request.nextUrl.searchParams;
-    const wallet = searchParams.get("wallet");
+    const { wallet } = validateQueryParams(request, walletQuerySchema);
 
-    const parsed = walletQuerySchema.safeParse({ wallet });
-    if (!parsed.success) {
-      throw new HttpError({
-        statusCode: 400,
-        msg: parsed.error.issues[0]?.message ?? "Invalid wallet address",
-      });
-    }
-
-    const user = await getUserByWallet(parsed.data.wallet);
+    const user = await getUserByWallet(wallet);
 
     if (!user) {
       throw new HttpError({
