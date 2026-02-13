@@ -18,8 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const body = await request.json();
-    const validatedBody = validateBodyParams(body, createUserSchema);
+    const validatedBody = await validateBodyParams(request, createUserSchema);
 
     const user = await createUser({
       walletAddress: validatedBody.walletAddress,
@@ -42,10 +41,8 @@ export async function GET(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const url = new URL(request.url);
-    const queryParams = Object.fromEntries(url.searchParams.entries());
     const { wallet: walletAddress } = validateQueryParams(
-      queryParams,
+      request,
       walletQuerySchema,
     );
 
@@ -65,9 +62,8 @@ export async function PUT(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const body = await request.json();
-    const { walletAddress, ...updates } = validateBodyParams(
-      body,
+    const { walletAddress, ...updates } = await validateBodyParams(
+      request,
       updateUserSchema,
     );
 
@@ -87,10 +83,8 @@ export async function DELETE(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const url = new URL(request.url);
-    const queryParams = Object.fromEntries(url.searchParams.entries());
     const { wallet: walletAddress } = validateQueryParams(
-      queryParams,
+      request,
       walletQuerySchema,
     );
 
