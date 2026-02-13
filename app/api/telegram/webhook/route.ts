@@ -15,11 +15,9 @@ import { telegramUpdateSchema } from "../../_utils/schemas";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const update = await validateBodyParams(request, telegramUpdateSchema);
 
-    console.log("[WEBHOOK] Received update:", JSON.stringify(body, null, 2));
-
-    const update = validateBodyParams(body, telegramUpdateSchema);
+    console.log("[WEBHOOK] Received update:", JSON.stringify(update, null, 2));
 
     // Only process messages
     if (!update.message) {

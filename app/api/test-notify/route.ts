@@ -1,10 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAllUsersWithWallets } from "@/lib/db/queries";
+import { getUserByWalletAddress } from "@/lib/db/queries";
 import { formatWalletVoteNotification, sendMessage } from "@/lib/telegram";
 import { getWalletVoteStatus } from "@/lib/uma";
 import type { User, Wallet } from "@/types";
+import { validateQueryParams } from "../_utils/_validation";
 import { validateCronAuth } from "../_utils/auth";
-import { handleApiError } from "../_utils/errors";
+import { HttpError, handleApiError } from "../_utils/errors";
+import { walletQuerySchema } from "../_utils/schemas";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -80,52 +82,30 @@ export async function GET(request: NextRequest) {
   try {
     validateCronAuth(request);
 
-    const usersWithWallets = await getAllUsersWithWallets();
+    const { wallet: address } = validateQueryParams(request, walletQuerySchema);
 
-    if (usersWithWallets.length === 0) {
-      return NextResponse.json({
-        success: true,
-        message: "No users to process",
-        processed: 0,
-        notified: 0,
+    const _user = await getUserByWalletAddress(address);
+
+    if (!_user) {
+      throw new HttpError({
+        statusCode: 404,
       });
     }
 
-    // Process all wallets for all users
-    const allResults: Array<{
-      userId: string;
-      walletResults: WalletResult[];
-    }> = [];
+    const { user, wallet } = _user;
 
-    for (const { user, wallets } of usersWithWallets) {
-      const walletResults = await Promise.all(
-        wallets.map((wallet) => processWallet(wallet, user)),
-      );
-      allResults.push({ userId: user.id, walletResults });
-    }
-
-    const totalNotified = allResults.reduce(
-      (sum, r) => sum + r.walletResults.filter((wr) => wr.notified).length,
-      0,
-    );
-
-    const totalProcessed = allResults.reduce(
-      (sum, r) => sum + r.walletResults.length,
-      0,
-    );
+    const results = await processWallet(wallet, user);
 
     console.log("Test notify completed:", {
-      usersProcessed: allResults.length,
-      walletsProcessed: totalProcessed,
-      walletsNotified: totalNotified,
+      wallet: wallet,
+      userId: user.id,
     });
 
     return NextResponse.json({
       success: true,
-      usersProcessed: allResults.length,
-      walletsProcessed: totalProcessed,
-      walletsNotified: totalNotified,
-      details: allResults,
+      walletProcessed: wallet.address,
+      notified: results.notified,
+      details: results.status,
     });
   } catch (error) {
     return handleApiError(error, "Test notify error");
