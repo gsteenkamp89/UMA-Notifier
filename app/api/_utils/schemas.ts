@@ -63,7 +63,7 @@ export const connectTelegramSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.string(),
   timezone: z.string().min(1, "Timezone cannot be empty").optional(),
   notificationHours: notificationHours.optional(),
 });
