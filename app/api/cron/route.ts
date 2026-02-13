@@ -1,43 +1,54 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getAllUsers, updateUserNotification } from "@/lib/db/queries";
-import { formatVoteNotification, sendMessage } from "@/lib/telegram";
-import { getVoteStatus } from "@/lib/uma";
+import {
+  getAllUsersWithWallets,
+  updateUserLastNotifiedAt,
+  updateWalletNotification,
+} from "@/lib/db/queries";
+import { formatWalletVoteNotification, sendMessage } from "@/lib/telegram";
+import { getWalletVoteStatus } from "@/lib/uma";
 import {
   getCurrentHourInTimezone,
   isNotificationHour,
   shouldNotify,
 } from "@/lib/utils";
-import type { User } from "@/types";
+import type { User, Wallet } from "@/types";
 import { validateCronAuth } from "../_utils/auth";
 import { handleApiError } from "../_utils/errors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function processUser(user: User): Promise<{
-  userId: string;
+type WalletResult = {
+  walletId: string;
   walletAddress: string;
   notified: boolean;
   reason: string;
-}> {
-  const result = {
-    userId: user.id,
-    walletAddress: user.walletAddress,
+};
+
+type UserResult = {
+  userId: string;
+  telegramChatId: string;
+  walletResults: WalletResult[];
+};
+
+async function processWallet(
+  wallet: Wallet,
+  user: User,
+  currentHour: number,
+): Promise<WalletResult> {
+  const result: WalletResult = {
+    walletId: wallet.id,
+    walletAddress: wallet.address,
     notified: false,
     reason: "",
   };
 
   try {
-    // Check if current hour is a notification hour
-    if (!isNotificationHour(user.timezone, user.notificationHours)) {
-      result.reason = "Not a notification hour";
-      return result;
-    }
-
-    const currentHour = getCurrentHourInTimezone(user.timezone);
-
-    // Get vote status from UMA contract
-    const voteStatus = await getVoteStatus(user.walletAddress);
+    // Check notification timing per wallet (at most one per hour per round)
+    const voteStatus = await getWalletVoteStatus(
+      wallet.address,
+      wallet.responsibilities,
+    );
 
     // Check if there are pending requests
     if (voteStatus.pendingRequestsCount === 0) {
@@ -45,17 +56,17 @@ async function processUser(user: User): Promise<{
       return result;
     }
 
-    // Check if action is required
-    if (!voteStatus.actionRequired) {
+    // Check if action is required for any responsibility
+    if (voteStatus.actionsRequired.length === 0) {
       result.reason = "No action required";
       return result;
     }
 
-    // Check notification timing (at most one per hour per round)
+    // Check if already notified this hour for this round
     if (
       !shouldNotify(
-        user.lastNotifiedRound,
-        user.lastNotifiedHour,
+        wallet.lastNotifiedRound,
+        wallet.lastNotifiedHour,
         voteStatus.roundId,
         currentHour,
       )
@@ -64,20 +75,27 @@ async function processUser(user: User): Promise<{
       return result;
     }
 
-    // Send notification
-    const message = formatVoteNotification({
-      phase: voteStatus.actionRequired,
+    // Send notification for this wallet
+    const message = formatWalletVoteNotification({
+      walletAddress: wallet.address,
       roundId: voteStatus.roundId,
       pendingRequestsCount: voteStatus.pendingRequestsCount,
-      walletAddress: user.walletAddress,
+      actionsRequired: voteStatus.actionsRequired,
     });
 
     const sent = await sendMessage(user.telegramChatId, message);
 
     if (sent) {
-      await updateUserNotification(user.id, voteStatus.roundId, currentHour);
+      await updateWalletNotification(
+        wallet.id,
+        voteStatus.roundId,
+        currentHour,
+      );
       result.notified = true;
-      result.reason = `Notified: ${voteStatus.actionRequired} required`;
+      const actions = voteStatus.actionsRequired
+        .map((a) => `${a.action} (${a.responsibility.type})`)
+        .join(", ");
+      result.reason = `Notified: ${actions}`;
     } else {
       result.reason = "Failed to send Telegram message";
     }
@@ -85,7 +103,41 @@ async function processUser(user: User): Promise<{
     result.reason = `Error: ${
       error instanceof Error ? error.message : "Unknown error"
     }`;
-    console.error(`Error processing user ${user.id}:`, error);
+    console.error(`Error processing wallet ${wallet.address}:`, error);
+  }
+
+  return result;
+}
+
+async function processUser(user: User, wallets: Wallet[]): Promise<UserResult> {
+  const result: UserResult = {
+    userId: user.id,
+    telegramChatId: user.telegramChatId,
+    walletResults: [],
+  };
+
+  // Check if current hour is a notification hour for this user
+  if (!isNotificationHour(user.timezone, user.notificationHours)) {
+    result.walletResults = wallets.map((w) => ({
+      walletId: w.id,
+      walletAddress: w.address,
+      notified: false,
+      reason: "Not a notification hour",
+    }));
+    return result;
+  }
+
+  const currentHour = getCurrentHourInTimezone(user.timezone);
+
+  // Process all wallets for this user in parallel
+  result.walletResults = await Promise.all(
+    wallets.map((wallet) => processWallet(wallet, user, currentHour)),
+  );
+
+  // Update user's lastNotifiedAt if any wallet was notified
+  const anyNotified = result.walletResults.some((r) => r.notified);
+  if (anyNotified) {
+    await updateUserLastNotifiedAt(user.id);
   }
 
   return result;
@@ -95,9 +147,9 @@ export async function GET(request: NextRequest) {
   try {
     validateCronAuth(request);
 
-    const users = await getAllUsers();
+    const usersWithWallets = await getAllUsersWithWallets();
 
-    if (users.length === 0) {
+    if (usersWithWallets.length === 0) {
       return NextResponse.json({
         success: true,
         message: "No users to process",
@@ -107,24 +159,40 @@ export async function GET(request: NextRequest) {
     }
 
     // Process all users in parallel
-    const results = await Promise.all(users.map(processUser));
+    const results = await Promise.all(
+      usersWithWallets.map(({ user, wallets }) => processUser(user, wallets)),
+    );
 
-    const notifiedCount = results.filter((r) => r.notified).length;
+    // Count total wallets notified
+    const totalWalletsNotified = results.reduce(
+      (sum, r) => sum + r.walletResults.filter((wr) => wr.notified).length,
+      0,
+    );
+
+    const totalWalletsProcessed = results.reduce(
+      (sum, r) => sum + r.walletResults.length,
+      0,
+    );
 
     console.log("Cron job completed:", {
-      processed: results.length,
-      notified: notifiedCount,
-      results: results.map((r) => ({
-        wallet: `${r.walletAddress.slice(0, 10)}...`,
-        notified: r.notified,
-        reason: r.reason,
+      usersProcessed: results.length,
+      walletsProcessed: totalWalletsProcessed,
+      walletsNotified: totalWalletsNotified,
+      details: results.map((r) => ({
+        userId: r.userId.slice(0, 8),
+        wallets: r.walletResults.map((wr) => ({
+          address: `${wr.walletAddress.slice(0, 10)}...`,
+          notified: wr.notified,
+          reason: wr.reason,
+        })),
       })),
     });
 
     return NextResponse.json({
       success: true,
-      processed: results.length,
-      notified: notifiedCount,
+      usersProcessed: results.length,
+      walletsProcessed: totalWalletsProcessed,
+      walletsNotified: totalWalletsNotified,
       details: results,
     });
   } catch (error) {

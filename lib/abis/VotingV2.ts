@@ -37,4 +37,28 @@ export const VotingV2 = [
     stateMutability: "view",
     type: "function",
   },
+  // Staker functions for role detection
+  {
+    inputs: [{ internalType: "address", name: "voter", type: "address" }],
+    name: "voterStakes",
+    outputs: [
+      { internalType: "uint128", name: "stake", type: "uint128" },
+      { internalType: "uint128", name: "pendingUnstake", type: "uint128" },
+      { internalType: "uint128", name: "rewardsPaidPerToken", type: "uint128" },
+      { internalType: "uint128", name: "outstandingRewards", type: "uint128" },
+      { internalType: "int128", name: "unappliedSlash", type: "int128" },
+      { internalType: "uint64", name: "nextIndexToProcess", type: "uint64" },
+      { internalType: "uint64", name: "unstakeTime", type: "uint64" },
+      { internalType: "address", name: "delegate", type: "address" },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [{ internalType: "address", name: "delegate", type: "address" }],
+    name: "delegateToStaker",
+    outputs: [{ internalType: "address", name: "", type: "address" }],
+    stateMutability: "view",
+    type: "function",
+  },
 ] as const;
