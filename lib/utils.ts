@@ -150,3 +150,24 @@ export function detectTimezone(): string {
 export function truncateAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
+
+const PHASE_LENGTH = 86400; // 24 hours in seconds (matches UMA voting contract)
+
+/** Computes the time remaining until the current vote phase ends, as a human-readable string. */
+export function getTimeRemainingInPhase(): string {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const roundLength = PHASE_LENGTH * 2;
+  const roundId = Math.floor(nowSeconds / roundLength);
+  const phase = Math.floor(nowSeconds / PHASE_LENGTH) % 2;
+  const roundEndTime = roundLength * (roundId + 1);
+  const phaseEndTime = phase === 0 ? roundEndTime - PHASE_LENGTH : roundEndTime;
+
+  const remainingSeconds = phaseEndTime - nowSeconds;
+  const hours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+
+  if (hours > 0) {
+    return `~${hours}h ${minutes}m`;
+  }
+  return `~${minutes}m`;
+}
