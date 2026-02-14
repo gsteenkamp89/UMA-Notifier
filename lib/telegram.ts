@@ -1,3 +1,4 @@
+import { getTimeRemainingInPhase } from "@/lib/utils";
 import type { VotingResponsibility } from "@/types";
 
 const TELEGRAM_API_BASE = "https://api.telegram.org/bot";
@@ -80,25 +81,22 @@ export function formatWalletVoteNotification(params: {
     params;
 
   const actionLines = actionsRequired.map((item) => {
-    const actionLabel = item.action === "commit" ? "Commit" : "Reveal";
     if (item.responsibility.type === "staker") {
-      return `• ${actionLabel} your vote (your tokens)`;
+      return `• Staker \`${truncateAddress(walletAddress)}\` still to *${item.action}*`;
     } else {
-      const delegator = truncateAddress(item.responsibility.delegatorAddress);
-      return `• ${actionLabel} vote for \`${delegator}\` (delegated)`;
+      return `• Delegate \`${truncateAddress(walletAddress)}\` still to *${item.action}*`;
     }
   });
 
-  return `*UMA Vote Action Required*
+  return `🗳️ *VOTE ACTION REQUIRED* 🗳️
 
 *Round:* ${roundId}
-*Pending Requests:* ${pendingRequestsCount}
-*Wallet:* \`${truncateAddress(walletAddress)}\`
+*Disputes:* ${pendingRequestsCount}
 
 *Actions needed:*
 ${actionLines.join("\n")}
 
-Please complete these actions before the phase ends.`;
+⏰ *Time remaining:* ${getTimeRemainingInPhase()}`;
 }
 
 export async function sendWelcomeMessage(chatId: string): Promise<boolean> {
