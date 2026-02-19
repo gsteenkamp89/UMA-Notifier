@@ -1,48 +1,37 @@
-import { Loader2, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { memo, useCallback } from "react";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import type { WalletInputProps } from "@/types/signup";
 
-export function WalletInput({
+export const WalletInput = memo(function WalletInput({
   value,
   onChange,
   onAdd,
-  isInvalid,
-  isLoading,
   canAdd,
 }: WalletInputProps) {
-  return (
-    <div className="flex gap-2">
-      <Input
-        placeholder="0x..."
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            if (canAdd) {
-              onAdd();
-            }
-          }
-        }}
-        className={cn(
-          isInvalid && "border-destructive ring-2 ring-destructive/20",
-        )}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        onClick={onAdd}
-        disabled={!value.trim() || isLoading || !canAdd}
-      >
-        {isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Plus className="h-4 w-4" />
-        )}
-      </Button>
-    </div>
+  const handleChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value),
+    [onChange],
   );
-}
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (canAdd) {
+          onAdd();
+        }
+      }
+    },
+    [canAdd, onAdd],
+  );
+
+  return (
+    <Input
+      placeholder="0x..."
+      value={value}
+      onChange={handleChange}
+      onKeyDown={handleKeyDown}
+      className="border-0 shadow-none focus-visible:ring-0"
+    />
+  );
+});

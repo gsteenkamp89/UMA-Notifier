@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { detectTimezone, getTimezones } from "@/lib/utils";
 import type {
   FormData,
@@ -31,22 +31,22 @@ export function useSignupForm(): UseSignupFormReturn {
     }
   }, []);
 
-  const addWallet = (entry: WalletEntry) => {
+  const addWallet = useCallback((entry: WalletEntry) => {
     setFormData((prev) => ({
       ...prev,
       wallets: [...prev.wallets, entry],
     }));
     setErrors((prev) => ({ ...prev, wallets: undefined }));
-  };
+  }, []);
 
-  const removeWallet = (address: string) => {
+  const removeWallet = useCallback((address: string) => {
     setFormData((prev) => ({
       ...prev,
       wallets: prev.wallets.filter(
         (w) => w.address.toLowerCase() !== address.toLowerCase(),
       ),
     }));
-  };
+  }, []);
 
   const setTimezone = (timezone: string) => {
     if (!timezone) return; // Guard against empty string from Select
@@ -57,9 +57,12 @@ export function useSignupForm(): UseSignupFormReturn {
     setFormData((prev) => ({ ...prev, notificationHours }));
   };
 
-  const clearWalletError = () => {
-    setErrors((prev) => ({ ...prev, wallets: undefined }));
-  };
+  const clearWalletError = useCallback(() => {
+    setErrors((prev) => {
+      if (prev.wallets === undefined) return prev;
+      return { ...prev, wallets: undefined };
+    });
+  }, []);
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};

@@ -1,9 +1,13 @@
 import { AlertCircle, Loader2, Trash2 } from "lucide-react";
+import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import type { WalletCardProps } from "@/types/signup";
 import { ResponsibilityBadge } from "./ResponsibilityBadge";
 
-export function WalletCard({ wallet, onRemove }: WalletCardProps) {
+export const WalletCard = memo(function WalletCard({
+  wallet,
+  onRemove,
+}: WalletCardProps) {
   const { address, roleResult, isLoading, error } = wallet;
 
   const borderClass =
@@ -61,4 +65,4 @@ export function WalletCard({ wallet, onRemove }: WalletCardProps) {
       </Button>
     </div>
   );
-}
+});
