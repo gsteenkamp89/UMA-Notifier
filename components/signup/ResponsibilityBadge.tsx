@@ -1,4 +1,4 @@
-import { formatUnits, parseUnits } from "viem";
+import { formatUnits } from "viem";
 import { truncateAddress } from "@/lib/utils";
 import type { ResponsibilityBadgeProps } from "@/types/signup";
 
@@ -10,7 +10,6 @@ function formatStakeAmount(amount: string): string {
 export function ResponsibilityBadge({
   responsibility,
 }: ResponsibilityBadgeProps) {
-  console.log(responsibility);
   if (responsibility.type === "staker") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-200">
