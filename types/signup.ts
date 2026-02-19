@@ -77,13 +77,7 @@ export interface WalletInputProps {
   value: string;
   onChange: (value: string) => void;
   onAdd: () => void;
-  isInvalid: boolean;
-  isLoading: boolean;
   canAdd: boolean;
-}
-
-export interface WalletPreviewProps {
-  preview: InputPreview;
 }
 
 export interface WalletCardProps {

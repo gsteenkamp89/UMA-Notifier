@@ -1,7 +1,7 @@
 "use client";
 
 import { useDebounce } from "@uidotdev/usehooks";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { isValidEthereumAddress } from "@/lib/utils";
 import { detectWalletRole } from "@/queries";
 import type {
@@ -19,17 +19,24 @@ export function useWalletInput(
   const debouncedInput = useDebounce(inputValue.trim(), 300);
   const trimmedInput = inputValue.trim();
 
-  // Check if format is invalid (only when there's input)
-  const isInvalidFormat =
-    trimmedInput.length > 0 && !isValidEthereumAddress(trimmedInput);
+  // Stable key for existing wallet addresses to avoid effect re-fires
+  const existingAddressesKey = useMemo(
+    () => existingWallets.map((w) => w.address.toLowerCase()).join(","),
+    [existingWallets],
+  );
 
-  // Check if address is already added
-  const isDuplicate =
-    trimmedInput.length > 0 &&
-    isValidEthereumAddress(trimmedInput) &&
-    existingWallets.some(
-      (w) => w.address.toLowerCase() === trimmedInput.toLowerCase(),
-    );
+  const isInvalidFormat = useMemo(
+    () => trimmedInput.length > 0 && !isValidEthereumAddress(trimmedInput),
+    [trimmedInput],
+  );
+
+  const isDuplicate = useMemo(
+    () =>
+      trimmedInput.length > 0 &&
+      isValidEthereumAddress(trimmedInput) &&
+      existingAddressesKey.includes(trimmedInput.toLowerCase()),
+    [trimmedInput, existingAddressesKey],
+  );
 
   // Auto-detect role when user stops typing for 300ms
   useEffect(() => {
@@ -48,7 +55,7 @@ export function useWalletInput(
     }
 
     // Don't detect if already added
-    if (existingWallets.some((w) => w.address.toLowerCase() === address)) {
+    if (existingAddressesKey.includes(address)) {
       setPreview(null);
       return;
     }
@@ -78,7 +85,7 @@ export function useWalletInput(
           error: "Failed to detect role",
         });
       });
-  }, [debouncedInput, existingWallets]);
+  }, [debouncedInput, existingAddressesKey]);
 
   // Can add wallet if:
   // - Preview is loaded (not loading)
@@ -89,25 +96,23 @@ export function useWalletInput(
     preview.roleResult !== null &&
     preview.roleResult.isValid === true;
 
-  const addWallet = (): WalletEntry | null => {
+  const addWallet = useCallback((): WalletEntry | null => {
     if (!canAddWallet || !preview) {
       return null;
     }
 
-    const entry: WalletEntry = {
+    return {
       address: preview.address,
       roleResult: preview.roleResult,
       isLoading: false,
       error: preview.error,
     };
+  }, [canAddWallet, preview]);
 
-    return entry;
-  };
-
-  const clearInput = () => {
+  const clearInput = useCallback(() => {
     setInputValue("");
     setPreview(null);
-  };
+  }, []);
 
   return {
     inputValue,
