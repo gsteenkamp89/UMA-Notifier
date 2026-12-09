@@ -2,6 +2,10 @@
 
 A Telegram notification bot for UMA token holders and delegates. Get notified when you need to commit or reveal votes during active UMA voting rounds.
 
+<p align="center">
+  <img src="docs/signup.png" alt="Sign-up form: voting wallets, timezone and notification hours" width="400">
+</p>
+
 ## Features
 
 - **Telegram Notifications** - Receive timely reminders directly in Telegram
