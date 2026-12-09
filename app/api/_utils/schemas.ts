@@ -25,43 +25,55 @@ const notificationHours = z
   .min(1, "At least one notification hour is required")
   .transform((hours) => [...new Set(hours)].sort((a, b) => a - b));
 
+// Voting responsibility schemas
+const stakerResponsibilitySchema = z.object({
+  type: z.literal("staker"),
+  stakeAmount: z.string(),
+});
+
+const delegateResponsibilitySchema = z.object({
+  type: z.literal("delegate"),
+  delegatorAddress: z.string(),
+});
+
+const votingResponsibilitySchema = z.discriminatedUnion("type", [
+  stakerResponsibilitySchema,
+  delegateResponsibilitySchema,
+]);
+
+// Wallet with responsibilities
+const walletInputSchema = z.object({
+  address: ethereumAddress,
+  responsibilities: z.array(votingResponsibilitySchema).min(1),
+});
+
 // ============ User Schemas ============
 
 export const createUserSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .transform((val) => val.trim()),
-  walletAddress: ethereumAddress,
+  wallets: z.array(walletInputSchema).min(1, "At least one wallet is required"),
   telegramChatId: telegramChatId,
   timezone: z.string().min(1, "Timezone is required"),
   notificationHours: notificationHours,
 });
 
 export const connectTelegramSchema = z.object({
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .transform((val) => val.trim()),
-  walletAddress: ethereumAddress,
+  wallets: z.array(walletInputSchema).min(1, "At least one wallet is required"),
   timezone: z.string().min(1, "Timezone is required"),
   notificationHours: notificationHours,
 });
 
 export const updateUserSchema = z.object({
-  walletAddress: ethereumAddress,
-  name: z
-    .string()
-    .min(1, "Name cannot be empty")
-    .transform((val) => val.trim())
-    .optional(),
-  telegramChatId: telegramChatId.optional(),
+  userId: z.string(),
   timezone: z.string().min(1, "Timezone cannot be empty").optional(),
   notificationHours: notificationHours.optional(),
 });
 
 export const walletQuerySchema = z.object({
   wallet: ethereumAddress,
+});
+
+export const detectRoleQuerySchema = z.object({
+  address: ethereumAddress,
 });
 
 // ============ Telegram Schemas ============
@@ -96,3 +108,5 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type WalletQuery = z.infer<typeof walletQuerySchema>;
 export type TelegramUpdate = z.infer<typeof telegramUpdateSchema>;
 export type ConnectTelegramInput = z.infer<typeof connectTelegramSchema>;
+export type DetectRoleQuery = z.infer<typeof detectRoleQuerySchema>;
+export type WalletInput = z.infer<typeof walletInputSchema>;

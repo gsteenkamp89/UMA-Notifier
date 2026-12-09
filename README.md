@@ -1,36 +1,132 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UMA Vote Notifier
+
+A Telegram notification bot for UMA token holders and delegates. Get notified when you need to commit or reveal votes during active UMA voting rounds.
+
+## Features
+
+- **Telegram Notifications** - Receive timely reminders directly in Telegram
+- **Timezone Aware** - Configure notifications in your local timezone
+- **Flexible Scheduling** - Choose specific hours when you want to receive notifications
+- **Smart Alerts** - Only notifies when action is required (pending commit or reveal)
+- **Duplicate Prevention** - At most one notification per hour per voting round
+- **Existing User Support** - Update your notification schedule anytime
+
+## How It Works
+
+1. Enter your wallet or delegate address
+2. Select your timezone and preferred notification hours
+3. Connect your Telegram account via the bot
+4. Receive notifications when there are pending votes requiring your action
+
+The bot checks the UMA VotingV2 contract hourly and sends notifications during commit and reveal phases when you haven't yet participated.
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router)
+- **Database**: PostgreSQL (Neon serverless)
+- **ORM**: Drizzle ORM with Drizzle Kit for migrations
+- **Blockchain**: Ethereum mainnet via viem
+- **Notifications**: Telegram Bot API
+- **Styling**: Tailwind CSS + shadcn/ui
+- **Deployment**: Vercel
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 20+
+- pnpm
+- A Telegram bot token (create one via [@BotFather](https://t.me/BotFather))
+- Ethereum RPC URL (e.g., Alchemy, Infura)
+- Neon PostgreSQL database
+
+### Installation
+
+1. Clone the repository:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <your-repo-url>
+cd Notifier
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Install dependencies:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm install
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. Copy the environment file and configure it:
 
-## Learn More
+```bash
+cp .env.example .env.local
+```
 
-To learn more about Next.js, take a look at the following resources:
+4. Set up your environment variables in `.env.local`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Description |
+|----------|-------------|
+| `ETHEREUM_RPC_URL` | Ethereum mainnet RPC endpoint |
+| `POSTGRES_URL` | Neon PostgreSQL connection string (pooled) |
+| `TELEGRAM_BOT_TOKEN` | Your Telegram bot token from BotFather |
+| `TELEGRAM_BOT_USERNAME` | Your Telegram bot username (without @) |
+| `CRON_SECRET` | Secret for authenticating cron requests |
+| `NEXT_PUBLIC_APP_URL` | Your deployed app URL |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+5. Push the database schema:
 
-## Deploy on Vercel
+```bash
+pnpm db:push
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+6. Run the development server:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) to view the app.
+
+### Telegram Bot Setup
+
+1. Message [@BotFather](https://t.me/BotFather) on Telegram
+2. Create a new bot with `/newbot`
+3. Copy the bot token to `TELEGRAM_BOT_TOKEN`
+4. Set up the webhook (in production) to point to `/api/telegram/webhook`
+
+For local development, create a separate dev bot to avoid conflicts with production.
+
+## Deployment
+
+The app is designed for deployment on Vercel:
+
+1. Connect your repository to Vercel
+2. Add environment variables in the Vercel dashboard
+3. Add Neon PostgreSQL via Vercel integrations (auto-populates DB env vars)
+4. Configure a cron job in `vercel.json` to hit `/api/cron` hourly:
+
+```json
+{
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 * * * *"
+    }
+  ]
+}
+```
+
+## Scripts
+
+| Command | Description |
+|---------|-------------|
+| `pnpm dev` | Start development server |
+| `pnpm build` | Build for production |
+| `pnpm start` | Start production server |
+| `pnpm lint` | Run Biome linter |
+| `pnpm format` | Format code with Biome |
+| `pnpm db:push` | Push schema to database |
+| `pnpm db:studio` | Open Drizzle Studio |
+
+## License
+
+MIT

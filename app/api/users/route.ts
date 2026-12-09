@@ -1,8 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
   createUser,
-  deleteUser,
-  getUserByWallet,
+  deleteUserById,
+  getUserById,
+  getUserByWalletAddress,
+  getWalletsByUserId,
   updateUser,
 } from "@/lib/db/queries";
 import { validateBodyParams, validateQueryParams } from "../_utils/_validation";
@@ -18,20 +20,17 @@ export async function POST(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const body = await request.json();
-    const validatedBody = validateBodyParams(body, createUserSchema);
+    const validatedBody = await validateBodyParams(request, createUserSchema);
 
-    const user = await createUser({
-      name: validatedBody.name,
-      walletAddress: validatedBody.walletAddress,
+    const result = await createUser({
+      wallets: validatedBody.wallets,
       telegramChatId: validatedBody.telegramChatId,
       timezone: validatedBody.timezone,
       notificationHours: validatedBody.notificationHours,
     });
 
-    return NextResponse.json(user, { status: 201 });
+    return NextResponse.json(result, { status: 201 });
   } catch (error) {
-    // Handle "already exists" errors with 409 Conflict
     if (error instanceof Error && error.message.includes("already exists")) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
@@ -43,20 +42,24 @@ export async function GET(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const url = new URL(request.url);
-    const queryParams = Object.fromEntries(url.searchParams.entries());
     const { wallet: walletAddress } = validateQueryParams(
-      queryParams,
+      request,
       walletQuerySchema,
     );
 
-    const user = await getUserByWallet(walletAddress);
+    const result = await getUserByWalletAddress(walletAddress);
 
-    if (!user) {
+    if (!result) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    return NextResponse.json(user);
+    // Return user with all their wallets
+    const allWallets = await getWalletsByUserId(result.user.id);
+
+    return NextResponse.json({
+      user: result.user,
+      wallets: allWallets,
+    });
   } catch (error) {
     return handleApiError(error, "Error fetching user");
   }
@@ -66,13 +69,12 @@ export async function PUT(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const body = await request.json();
-    const { walletAddress, ...updates } = validateBodyParams(
-      body,
+    const { userId, ...updates } = await validateBodyParams(
+      request,
       updateUserSchema,
     );
 
-    const existingUser = await getUserByWallet(walletAddress);
+    const existingUser = await getUserById(userId);
     if (!existingUser) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
@@ -88,10 +90,8 @@ export async function DELETE(request: NextRequest) {
   try {
     validateSameOrigin(request);
 
-    const url = new URL(request.url);
-    const queryParams = Object.fromEntries(url.searchParams.entries());
     const { wallet: walletAddress } = validateQueryParams(
-      queryParams,
+      request,
       walletQuerySchema,
     );
 
@@ -100,9 +100,10 @@ export async function DELETE(request: NextRequest) {
       walletAddress,
     });
 
-    const deleted = await deleteUser(walletAddress);
+    // Find user by wallet, then delete user (wallets cascade)
+    const result = await getUserByWalletAddress(walletAddress);
 
-    if (!deleted) {
+    if (!result) {
       console.log("[UNSUBSCRIBE] Failed - user not found:", {
         timestamp: new Date().toISOString(),
         walletAddress,
@@ -110,8 +111,18 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    const deleted = await deleteUserById(result.user.id);
+
+    if (!deleted) {
+      return NextResponse.json(
+        { error: "Failed to delete user" },
+        { status: 500 },
+      );
+    }
+
     console.log("[UNSUBSCRIBE] User deleted successfully:", {
       timestamp: new Date().toISOString(),
+      userId: result.user.id,
       walletAddress,
     });
 

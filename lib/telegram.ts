@@ -1,3 +1,6 @@
+import { getTimeRemainingInPhase } from "@/lib/utils";
+import type { VotingResponsibility } from "@/types";
+
 const TELEGRAM_API_BASE = "https://api.telegram.org/bot";
 
 function getBotToken(): string {
@@ -44,27 +47,62 @@ export function formatVoteNotification(params: {
 }): string {
   const { phase, roundId, pendingRequestsCount, walletAddress } = params;
   const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const phaseEmoji = phase === "commit" ? "📝" : "🔓";
   const phaseLabel = phase === "commit" ? "Commit" : "Reveal";
   const actionMessage =
     phase === "commit"
-      ? "Please commit your vote before the phase ends."
-      : "Please reveal your vote before the phase ends.";
+      ? "⏰ Please commit your vote before the phase ends."
+      : "⏰ Please reveal your vote before the phase ends.";
 
-  return `*UMA Vote Action Required*
+  return `🗳️ *UMA Vote Action Required*
 
-*Phase:* ${phaseLabel}
-*Round:* ${roundId}
-*Pending Requests:* ${pendingRequestsCount}
+${phaseEmoji} *Phase:* ${phaseLabel}
+🔢 *Round:* ${roundId}
+📋 *Pending Requests:* ${pendingRequestsCount}
 
 ${actionMessage}
 
 *Wallet:* \`${truncatedAddress}\``;
 }
 
-export async function sendWelcomeMessage(chatId: string): Promise<boolean> {
-  const text = `Welcome to UMA Vote Notifier!
+const truncateAddress = (addr: string) =>
+  `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
-To subscribe to notifications, please visit our website and use the "Connect Telegram" button.`;
+export function formatWalletVoteNotification(params: {
+  walletAddress: string;
+  roundId: number;
+  pendingRequestsCount: number;
+  actionsRequired: Array<{
+    responsibility: VotingResponsibility;
+    action: "commit" | "reveal";
+  }>;
+}): string {
+  const { walletAddress, roundId, pendingRequestsCount, actionsRequired } =
+    params;
+
+  const actionLines = actionsRequired.map((item) => {
+    if (item.responsibility.type === "staker") {
+      return `• Staker \`${truncateAddress(walletAddress)}\` still to *${item.action}*`;
+    } else {
+      return `• Delegate \`${truncateAddress(walletAddress)}\` still to *${item.action}*`;
+    }
+  });
+
+  return `🗳️ *VOTE ACTION REQUIRED* 🗳️
+
+*Round:* ${roundId}
+*Disputes:* ${pendingRequestsCount}
+
+*Actions needed:*
+${actionLines.join("\n")}
+
+⏰ *Time remaining:* ${getTimeRemainingInPhase()}`;
+}
+
+export async function sendWelcomeMessage(chatId: string): Promise<boolean> {
+  const text = `👋 *Welcome to UMA Vote Notifier!*
+
+🔔 To subscribe to notifications, please visit our website and use the "Connect Telegram" button.`;
 
   return sendMessage(chatId, text);
 }
@@ -72,31 +110,36 @@ To subscribe to notifications, please visit our website and use the "Connect Tel
 export async function sendConnectionSuccessMessage(
   chatId: string,
   params: {
-    name: string;
-    walletAddress: string;
+    wallets: string[];
     timezone: string;
     notificationHours: number[];
   },
 ): Promise<boolean> {
-  const { name, walletAddress, timezone, notificationHours } = params;
-  const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const { wallets, timezone, notificationHours } = params;
   const formatHour = (h: number) => `${h.toString().padStart(2, "0")}:00`;
+  const truncateAddress = (addr: string) =>
+    `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+
+  const walletsText = wallets
+    .map((addr) => `• \`${truncateAddress(addr)}\``)
+    .join("\n");
 
   const hoursText =
     notificationHours.length <= 5
       ? notificationHours.map(formatHour).join(", ")
       : `${notificationHours.length} hours selected`;
 
-  const text = `*You're all set, ${name}!*
+  const text = `✅ *You're all set!*
 
-You'll now receive notifications when you need to commit or reveal votes during active UMA voting rounds.
+🔔 You'll now receive notifications when you need to commit or reveal votes during active UMA voting rounds.
 
 *Your notification schedule:*
-• Wallet: \`${truncatedAddress}\`
+*Wallets:*
+${walletsText}
 • Timezone: ${timezone}
 • Notification hours: ${hoursText}
 
-To unsubscribe or update your preferences, visit our website.`;
+🔧 To unsubscribe or update your preferences, visit our website.`;
 
   return sendMessage(chatId, text);
 }
@@ -104,9 +147,11 @@ To unsubscribe or update your preferences, visit our website.`;
 export async function sendConnectionErrorMessage(
   chatId: string,
 ): Promise<boolean> {
-  const text = `Sorry, this link has expired or is invalid.
+  const text = `❌ *Link Expired*
 
-Please go back to the website and click "Connect Telegram" again to get a new link.`;
+Sorry, this link has expired or is invalid.
+
+🔄 Please go back to the website and click "Connect Telegram" again to get a new link.`;
 
   return sendMessage(chatId, text);
 }
@@ -136,32 +181,33 @@ export function formatVoteStatusMessage(params: {
     walletAddress,
   } = params;
   const truncatedAddress = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`;
+  const phaseEmoji = phase === "commit" ? "📝" : "🔓";
   const phaseLabel = phase === "commit" ? "Commit" : "Reveal";
   const commitStatus = hasCommitted ? "✅ Yes" : "❌ No";
   const revealStatus = hasRevealed ? "✅ Yes" : "❌ No";
 
   let statusMessage: string;
   if (pendingRequestsCount === 0) {
-    statusMessage = "No active votes this round.";
+    statusMessage = "😴 No active votes this round.";
   } else if (phase === "commit" && !hasCommitted) {
-    statusMessage = "⚠️ Action needed: Please commit your vote.";
+    statusMessage = "⚠️ *Action needed:* Please commit your vote!";
   } else if (phase === "reveal" && hasCommitted && !hasRevealed) {
-    statusMessage = "⚠️ Action needed: Please reveal your vote.";
+    statusMessage = "⚠️ *Action needed:* Please reveal your vote!";
   } else {
     statusMessage = "✅ You're all caught up!";
   }
 
-  return `*UMA Vote Status*
+  return `🗳️ *UMA Vote Status*
 
-*Round:* ${roundId}
-*Phase:* ${phaseLabel}
-*Pending Requests:* ${pendingRequestsCount}
+${phaseEmoji} *Phase:* ${phaseLabel}
+🔢 *Round:* ${roundId}
+📋 *Pending Requests:* ${pendingRequestsCount}
 
-*Your Status:*
+📊 *Your Status:*
 • Committed: ${commitStatus}
 • Revealed: ${revealStatus}
 
 ${statusMessage}
 
-*Wallet:* \`${truncatedAddress}\``;
+💼 *Wallet:* \`${truncatedAddress}\``;
 }
