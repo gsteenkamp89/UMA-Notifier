@@ -11,9 +11,17 @@ import {
   sendWelcomeMessage,
 } from "@/lib/telegram";
 import { validateBodyParams } from "../../_utils/_validation";
+import { validateTelegramWebhookAuth } from "../../_utils/auth";
+import { handleApiError } from "../../_utils/errors";
 import { telegramUpdateSchema } from "../../_utils/schemas";
 
 export async function POST(request: NextRequest) {
+  try {
+    validateTelegramWebhookAuth(request);
+  } catch (error) {
+    return handleApiError(error, "[WEBHOOK] Rejected request");
+  }
+
   try {
     const update = await validateBodyParams(request, telegramUpdateSchema);
 

@@ -30,6 +30,19 @@ export function validateCronAuth(request: NextRequest): void {
 }
 
 /**
+ * Validates the secret Telegram echoes back on every webhook call,
+ * as registered by `pnpm setup:webhook`.
+ * Throws HttpError 401 if invalid.
+ */
+export function validateTelegramWebhookAuth(request: NextRequest): void {
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const received = request.headers.get("x-telegram-bot-api-secret-token");
+  if (!webhookSecret || received !== webhookSecret) {
+    throw new HttpError({ statusCode: 401, msg: "Unauthorized" });
+  }
+}
+
+/**
  * Validates that a request originates from the same domain.
  * Throws HttpError 403 if the origin is not allowed.
  */
