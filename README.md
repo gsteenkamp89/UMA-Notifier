@@ -4,6 +4,9 @@ A Telegram notification bot for UMA token holders and delegates. Get notified wh
 
 ![UMA Vote Notifier sign-up form on two phones, dark and light mode](docs/hero.png)
 
+> [!NOTE]
+> The [live demo](https://uma-notifier.vercel.app) is inactive: you can browse the sign-up form, but no Telegram bot is connected, so it won't send notifications. To try it end to end, follow [Getting Started](#getting-started) to run your own copy.
+
 ## Features
 
 - **Telegram Notifications** - Receive timely reminders directly in Telegram
