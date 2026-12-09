@@ -75,6 +75,7 @@ cp .env.example .env.local
 | `TELEGRAM_WEBHOOK_SECRET` | Random string Telegram sends with every webhook call; requests without it are rejected |
 | `CRON_SECRET` | Protects `/api/test-notify` (send a test notification for one wallet) |
 | `NEXT_PUBLIC_APP_URL` | Your deployed app URL |
+| `DEMO_INACTIVE` | Optional. `true` shows a banner saying the deployment is a demo with no bot connected |
 
 5. Push the database schema:
 
