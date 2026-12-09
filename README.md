@@ -69,7 +69,7 @@ cp .env.example .env.local
 | `POSTGRES_URL` | Neon PostgreSQL connection string (pooled) |
 | `TELEGRAM_BOT_TOKEN` | Your Telegram bot token from BotFather |
 | `TELEGRAM_BOT_USERNAME` | Your Telegram bot username (without @) |
-| `CRON_SECRET` | Secret for authenticating cron requests |
+| `CRON_SECRET` | Protects `/api/test-notify` (send a test notification for one wallet) |
 | `NEXT_PUBLIC_APP_URL` | Your deployed app URL |
 
 5. Push the database schema:
@@ -102,18 +102,20 @@ The app is designed for deployment on Vercel:
 1. Connect your repository to Vercel
 2. Add environment variables in the Vercel dashboard
 3. Add Neon PostgreSQL via Vercel integrations (auto-populates DB env vars)
-4. Configure a cron job in `vercel.json` to hit `/api/cron` hourly:
+4. Deploy. The hourly `notify` job is declared in `vercel.json` as a [Vercel Schedule](https://vercel.com/docs/schedules) and works on the Hobby plan.
 
-```json
-{
-  "crons": [
-    {
-      "path": "/api/cron",
-      "schedule": "0 * * * *"
-    }
-  ]
-}
+`/api/cron` is a private function: it has no public URL and only Vercel's scheduler can invoke it. To run it manually:
+
+```bash
+vercel schedules invoke notify          # production
+vercel schedules invoke notify --local  # while `vercel dev` is running
 ```
+
+Or open the project in the Vercel dashboard, go to **Schedules**, and click **Run Schedule**.
+
+On Hobby, runs can arrive up to 15 minutes after the hour, and manual runs count toward the 5,000 runs per billing period.
+
+Schedules only run on Vercel. If you host elsewhere, you'll need another scheduler to trigger the notification job hourly.
 
 ## Scripts
 

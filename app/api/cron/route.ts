@@ -1,4 +1,4 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { handleSchedule } from "@vercel/schedules";
 import {
   getAllUsersWithWallets,
   updateUserLastNotifiedAt,
@@ -12,8 +12,6 @@ import {
   shouldNotify,
 } from "@/lib/utils";
 import type { User, Wallet } from "@/types";
-import { validateCronAuth } from "../_utils/auth";
-import { handleApiError } from "../_utils/errors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,7 +25,6 @@ type WalletResult = {
 
 type UserResult = {
   userId: string;
-  telegramChatId: string;
   walletResults: WalletResult[];
 };
 
@@ -112,7 +109,6 @@ async function processWallet(
 async function processUser(user: User, wallets: Wallet[]): Promise<UserResult> {
   const result: UserResult = {
     userId: user.id,
-    telegramChatId: user.telegramChatId,
     walletResults: [],
   };
 
@@ -143,59 +139,26 @@ async function processUser(user: User, wallets: Wallet[]): Promise<UserResult> {
   return result;
 }
 
-export async function GET(request: NextRequest) {
-  try {
-    validateCronAuth(request);
+export const POST = handleSchedule(async ({ executionId }) => {
+  const usersWithWallets = await getAllUsersWithWallets();
+  const results = await Promise.all(
+    usersWithWallets.map(({ user, wallets }) => processUser(user, wallets)),
+  );
 
-    const usersWithWallets = await getAllUsersWithWallets();
+  const walletResults = results.flatMap((r) => r.walletResults);
 
-    if (usersWithWallets.length === 0) {
-      return NextResponse.json({
-        success: true,
-        message: "No users to process",
-        processed: 0,
-        notified: 0,
-      });
-    }
-
-    // Process all users in parallel
-    const results = await Promise.all(
-      usersWithWallets.map(({ user, wallets }) => processUser(user, wallets)),
-    );
-
-    // Count total wallets notified
-    const totalWalletsNotified = results.reduce(
-      (sum, r) => sum + r.walletResults.filter((wr) => wr.notified).length,
-      0,
-    );
-
-    const totalWalletsProcessed = results.reduce(
-      (sum, r) => sum + r.walletResults.length,
-      0,
-    );
-
-    console.log("Cron job completed:", {
-      usersProcessed: results.length,
-      walletsProcessed: totalWalletsProcessed,
-      walletsNotified: totalWalletsNotified,
-      details: results.map((r) => ({
-        userId: r.userId.slice(0, 8),
-        wallets: r.walletResults.map((wr) => ({
-          address: `${wr.walletAddress.slice(0, 10)}...`,
-          notified: wr.notified,
-          reason: wr.reason,
-        })),
+  console.log("Cron job completed:", {
+    executionId,
+    usersProcessed: results.length,
+    walletsProcessed: walletResults.length,
+    walletsNotified: walletResults.filter((wr) => wr.notified).length,
+    details: results.map((r) => ({
+      userId: r.userId.slice(0, 8),
+      wallets: r.walletResults.map((wr) => ({
+        address: `${wr.walletAddress.slice(0, 10)}...`,
+        notified: wr.notified,
+        reason: wr.reason,
       })),
-    });
-
-    return NextResponse.json({
-      success: true,
-      usersProcessed: results.length,
-      walletsProcessed: totalWalletsProcessed,
-      walletsNotified: totalWalletsNotified,
-      details: results,
-    });
-  } catch (error) {
-    return handleApiError(error, "Cron job error");
-  }
-}
+    })),
+  });
+});
