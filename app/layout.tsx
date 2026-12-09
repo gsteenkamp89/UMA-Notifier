@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { DemoBanner } from "@/components/DemoBanner";
 import { Header } from "@/components/Header";
 import { cn } from "@/lib/utils";
 import { Providers } from "@/providers/Providers";
@@ -24,6 +25,7 @@ export default function RootLayout({
       <body className="min-h-dvh h-full items-center flex flex-col bg-background text-text w-screen">
         <Providers>
           <Header />
+          <DemoBanner />
           {children}
         </Providers>
       </body>
