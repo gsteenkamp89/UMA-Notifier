@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 export interface UserByWalletResponse {
-  user: { id: string };
+  user: { id: string; notificationHours: number[]; timezone: string };
   wallets: Array<{ address: string }>;
 }
 

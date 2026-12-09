@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HourSelector } from "@/components/hour-selector";
 import { TelegramConnect } from "@/components/telegram-connect";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -43,6 +43,14 @@ export function SignupForm() {
     useUserByWallet(firstValidWallet);
 
   const isExistingUser = !!existingUser;
+
+  // Prefill form with existing user's schedule
+  useEffect(() => {
+    if (existingUser) {
+      setNotificationHours(existingUser.user.notificationHours);
+      setTimezone(existingUser.user.timezone);
+    }
+  }, [existingUser, setNotificationHours, setTimezone]);
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
