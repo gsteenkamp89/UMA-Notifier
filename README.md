@@ -34,7 +34,7 @@ The bot checks the UMA VotingV2 contract hourly and sends notifications during c
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22+
 - pnpm
 - A Telegram bot token (create one via [@BotFather](https://t.me/BotFather))
 - Ethereum RPC URL (e.g., Alchemy, Infura)
@@ -45,8 +45,8 @@ The bot checks the UMA VotingV2 contract hourly and sends notifications during c
 1. Clone the repository:
 
 ```bash
-git clone <your-repo-url>
-cd Notifier
+git clone https://github.com/gsteenkamp89/UMA-Notifier.git
+cd UMA-Notifier
 ```
 
 2. Install dependencies:
@@ -67,8 +67,10 @@ cp .env.example .env.local
 |----------|-------------|
 | `ETHEREUM_RPC_URL` | Ethereum mainnet RPC endpoint |
 | `POSTGRES_URL` | Neon PostgreSQL connection string (pooled) |
+| `POSTGRES_URL_NON_POOLING` | Neon PostgreSQL connection string (direct), used by Drizzle Kit |
 | `TELEGRAM_BOT_TOKEN` | Your Telegram bot token from BotFather |
 | `TELEGRAM_BOT_USERNAME` | Your Telegram bot username (without @) |
+| `TELEGRAM_WEBHOOK_SECRET` | Random string Telegram sends with every webhook call; requests without it are rejected |
 | `CRON_SECRET` | Protects `/api/test-notify` (send a test notification for one wallet) |
 | `NEXT_PUBLIC_APP_URL` | Your deployed app URL |
 
@@ -90,10 +92,19 @@ Open [http://localhost:3000](http://localhost:3000) to view the app.
 
 1. Message [@BotFather](https://t.me/BotFather) on Telegram
 2. Create a new bot with `/newbot`
-3. Copy the bot token to `TELEGRAM_BOT_TOKEN`
-4. Set up the webhook (in production) to point to `/api/telegram/webhook`
+3. Copy the bot token to `TELEGRAM_BOT_TOKEN` and the username to `TELEGRAM_BOT_USERNAME`
+4. Set `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`) both in `.env.local` and in your Vercel env vars
+5. Register the webhook. This points the bot at `NEXT_PUBLIC_APP_URL/api/telegram/webhook`:
 
-For local development, create a separate dev bot to avoid conflicts with production.
+```bash
+pnpm setup:webhook
+```
+
+Telegram can't reach `localhost`. For local development, create a separate dev bot, expose your dev server with a tunnel such as `ngrok http 3000`, and pass the tunnel URL:
+
+```bash
+pnpm setup:webhook https://your-tunnel.ngrok-free.app
+```
 
 ## Deployment
 
@@ -128,7 +139,8 @@ Schedules only run on Vercel. If you host elsewhere, you'll need another schedul
 | `pnpm format` | Format code with Biome |
 | `pnpm db:push` | Push schema to database |
 | `pnpm db:studio` | Open Drizzle Studio |
+| `pnpm setup:webhook [url]` | Register the Telegram webhook (defaults to `NEXT_PUBLIC_APP_URL`) |
 
 ## License
 
-MIT
+[MIT](LICENSE)
